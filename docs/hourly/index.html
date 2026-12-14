@@ -26,7 +26,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 6p
 .hd small{display:block;font-size:13px;color:var(--mute);font-weight:400}
 .ib{border:1px solid var(--line);background:var(--card);border-radius:10px;width:38px;height:38px;font-size:18px}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;margin-top:8px}
-.seg{overflow-x:auto}.seg button{flex:1 0 auto;white-space:nowrap;border:0;background:none;padding:6px;border-radius:8px;font-size:14px;color:var(--mute)}
+.seg{overflow-x:auto}.seg select{border:0;background:var(--bg);color:var(--ink);border-radius:8px;padding:6px;font-size:14px;max-width:38%;margin-right:3px}.seg button{flex:1 0 auto;white-space:nowrap;border:0;background:none;padding:6px;border-radius:8px;font-size:14px;color:var(--mute)}
 .seg button.on{background:var(--acc);color:#fff}
 main{padding:0 16px 16px;max-width:560px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
@@ -85,7 +85,7 @@ h3{font-size:15px;margin:0 0 8px}
 .tagrow span{flex:1}
 .tagrow input[type=color]{width:34px;height:34px;border:0;background:none;padding:0}
 .tagrow button{border:0;background:none;color:var(--mute);font-size:18px}
-.code{font:600 18px ui-monospace,Menlo,monospace;letter-spacing:1px;background:var(--bg);border-radius:8px;padding:10px;text-align:center;user-select:all;overflow-wrap:anywhere}
+.code{font:600 15px ui-monospace,Menlo,monospace;letter-spacing:1px;background:var(--bg);border-radius:8px;padding:10px;text-align:center;user-select:all;overflow-wrap:anywhere}
 .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
 .hide{display:none!important}
@@ -111,7 +111,7 @@ h3{font-size:15px;margin:0 0 8px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = '2.2';
+const VERSION = '2.3';
 // Shared space (Supabase). Empty = this phone only.
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
@@ -174,7 +174,7 @@ let E = store.get('hourly2.entries', {});
 const saveS = () => store.set('hourly2.settings', S);
 const saveE = () => store.set('hourly2.entries', E);
 if (!S) {
-  S = { v: 2, me: uuid(), name: '', wake: '08:00', sleep: '23:00', topic: 'hourly-' + rnd(), remind: false, scheduled: [], tapOpens: !isIOS, tags: DEFAULT_TAGS, couple: '', lastSync: null };
+  S = { v: 2, me: uuid(), name: '', wake: '08:00', sleep: '23:00', topic: 'hourly-' + rnd(), remind: false, scheduled: [], tapOpens: !isIOS, tags: DEFAULT_TAGS, groups: [] };
   // carry over anything logged in version 1 (one-hour boxes)
   const o = store.get('hourly.settings', null), L = store.get('hourly.logs', {});
   if (o) { for (const f of ['name','wake','sleep','topic','remind','tapOpens']) if (o[f] != null) S[f] = o[f]; S.scheduled = o.scheduled || [] }
@@ -194,26 +194,36 @@ const mine = e => e.person === S.me;
 // one "member" row per person (id = their person id) and one "group" row holding the group name.
 const META = '1970-01-01';
 const live = () => Object.values(E).filter(e => !e.del && e.day !== META);
-const byWho = (e, w) => w === 'all' || (w === 'me' ? mine(e) : e.person === w);
+const byWho = (e, w) => { const c = activeG()?.code; return w === 'all' ? (mine(e) || e.g === c) : w === 'me' ? mine(e) : (e.person === w && e.g === c) };
 const PEOPLE_COLORS = ['#d6336c','#0ca678','#f08c00','#7048e8','#1098ad','#e8590c','#5c940d'];
-function members(){
+// Groups: S.groups = [{ code, since, pushed, raw }]. A phone can be in several; S.active is the one shown.
+// Your own entries go to every group you're in. Other people's entries carry g = the group they came from.
+const groups = () => S.groups || (S.groups = []);
+const activeG = () => groups().find(g => g.code === S.active) || groups()[0];
+function members(code = activeG()?.code){
   const m = {};
-  for (const e of Object.values(E)) if (e.person !== 'group' && !(e.day === META && e.del)) {
+  for (const e of Object.values(E)) if (e.g === code && e.person !== 'group' && e.person !== S.me && !(e.day === META && e.del)) {
     const cur = m[e.person]; if (!cur || e.u > cur.u) m[e.person] = { id: e.person, name: e.pname || 'Someone', u: e.u };
   }
-  if (S.couple || m[S.me]) m[S.me] = { id: S.me, name: S.name || 'Me', u: Date.now() };
-  const others = Object.values(m).filter(x => x.id !== S.me).sort((a, b) => a.id.localeCompare(b.id));
+  const others = Object.values(m).sort((a, b) => a.id.localeCompare(b.id));
   others.forEach((x, i) => x.color = PEOPLE_COLORS[i % PEOPLE_COLORS.length]);
-  return [{ ...m[S.me] || { id: S.me, name: S.name || 'Me' }, color: 'var(--acc)' }, ...others];
+  return [{ id: S.me, name: S.name || 'Me', color: 'var(--acc)' }, ...others];
 }
 const person = id => members().find(x => x.id === id) || { id, name: 'Someone', color: 'var(--pt)' };
-const groupRow = () => Object.values(E).find(e => e.person === 'group' && !e.del);
-const groupName = () => groupRow()?.text || '';
-function setGroupName(n){
-  const g = groupRow(), id = g?.id || uuid();
-  E[id] = { id, person: 'group', pname: '', day: META, s: null, e: null, text: n, tags: [], del: false, u: Date.now(), dirty: 1 }; saveE();
+const groupRow = code => Object.values(E).find(e => e.person === 'group' && e.g === code && !e.del);
+const groupName = code => groupRow(code)?.text || '';
+const gLabel = code => groupName(code) || 'Group ' + (groups().findIndex(g => g.code === code) + 1);
+function setGroupName(code, n){
+  const r = groupRow(code), id = r?.id || uuid();
+  E[id] = { id, g: code, person: 'group', pname: '', day: META, s: null, e: null, text: n, tags: [], del: false, u: Date.now(), dirty: 1 }; saveE();
 }
-function touchMember(){ E[S.me] = { id: S.me, person: S.me, pname: S.name, day: META, s: null, e: null, text: 'member', tags: [], del: false, u: Date.now(), dirty: 1 }; saveE() }
+function touchMember(){ E[S.me] = { id: S.me, person: S.me, pname: S.name, day: META, s: null, e: null, text: 'member', tags: [], del: false, u: Date.now() }; saveE() }
+// from v2.2 (one group per phone)
+if (S.couple) {
+  S.groups = [{ code: S.couple, since: S.lastSync, pushed: 0, raw: true }]; S.active = S.couple;
+  for (const e of Object.values(E)) if (!mine(e)) e.g = S.couple;
+  delete S.couple; delete S.lastSync; saveS(); saveE();
+}
 const entriesFor = (k, w) => live().filter(e => e.day === k && byWho(e, w)).sort((a, b) => (a.s ?? 1e4) - (b.s ?? 1e4) || a.u - b.u);
 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400) }
@@ -227,12 +237,15 @@ function renderHeader(){
   $('#prev').style.visibility = view === 'set' ? 'hidden' : 'visible';
   $('#next').style.visibility = view === 'set' || day >= t ? 'hidden' : 'visible';
   const seg = $('#seg');
-  if (S.couple && view !== 'set') {
+  const G = groups();
+  if (G.length && view !== 'set') {
     seg.classList.remove('hide');
     const ms = members();
     if (who !== 'me' && who !== 'all' && !ms.some(x => x.id === who)) who = 'me';
-    seg.innerHTML = [['me', 'Me'], ['all', 'Everyone'], ...ms.slice(1).map(x => [x.id, x.name])].map(([v, l]) => `<button data-who="${v}" class="${who === v ? 'on' : ''}">${esc(l)}</button>`).join('');
+    const pick = G.length > 1 ? `<select id="gsel" aria-label="Group">${G.map(g => `<option value="${esc(g.code)}" ${g.code === activeG().code ? 'selected' : ''}>${esc(gLabel(g.code))}</option>`).join('')}</select>` : '';
+    seg.innerHTML = pick + [['me', 'Me'], ['all', 'Everyone'], ...ms.slice(1).map(x => [x.id, x.name])].map(([v, l]) => `<button data-who="${v}" class="${who === v ? 'on' : ''}">${esc(l)}</button>`).join('');
     $$('[data-who]', seg).forEach(b => b.onclick = () => { who = b.dataset.who; render() });
+    if ($('#gsel')) $('#gsel').onchange = e => { S.active = e.target.value; saveS(); who = 'all'; render() };
   } else seg.classList.add('hide');
   $('#fab').classList.toggle('hide', view !== 'log' || (who !== 'me' && who !== 'all'));
 }
@@ -472,27 +485,31 @@ function summaryText(){
 
 /* ---------- Settings ---------- */
 function viewSettings(){
+  const G = groups();
   const share = !SUPA_URL
     ? `<p class="mute" style="margin-top:0">Shared logging is being set up and will switch on here soon.</p>`
-    : S.couple
-    ? `<label class="f" style="margin-top:0">Group name</label><input type="text" id="gName" value="${esc(groupName())}" placeholder="e.g. Family">
+    : (G.length ? '' : `<p class="mute" style="margin-top:0">See each other's day. Create a group and share its code; everyone who enters the code joins it. You can be in several groups, and your entries are shared with all of them.</p>`)
+    + G.map((g, i) => `<div style="${i ? 'border-top:1px solid var(--line);padding-top:12px;margin-top:14px' : ''}">
+       <label class="f" style="margin-top:0">Group name</label><input type="text" data-gname="${esc(g.code)}" value="${esc(groupName(g.code))}" placeholder="e.g. Family">
        <label class="f">Members</label>
-       <div>${members().map(m => `<div class="tagrow"><span style="flex:none;width:12px;height:12px;border-radius:6px;background:${m.color}"></span><span>${esc(m.id === S.me ? (S.name || 'Me') + ' (you)' : m.name)}</span></div>`).join('')}</div>
-       <p class="mute">Anyone who joins with this code is added to the group:</p>
-       <div class="code">${esc(S.couple)}</div>
-       <div class="row"><button class="btn ghost small" id="cpCode">Invite someone</button><button class="btn ghost small" id="syncNow">Sync now</button></div>
-       <p class="mute">${S.lastSync ? 'Last synced ' + new Date(S.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Not synced yet'}</p>
-       <button class="btn danger small" id="leave">Unlink this phone</button>`
-    : `<p class="mute" style="margin-top:0">See each other's day. One person creates a group and shares its code; everyone who enters the code joins it.</p>
-       <div class="row"><input type="text" id="newG" placeholder="Group name, e.g. Family"><button class="btn small" id="mkCode" style="flex:none">Create group</button></div>
-       <div class="row"><input type="text" id="joinCode" placeholder="…or enter a code you were sent" autocapitalize="off" autocomplete="off"><button class="btn ghost small" id="join" style="flex:none">Join</button></div>`;
+       <div>${members(g.code).map(m => `<div class="tagrow"><span style="flex:none;width:12px;height:12px;border-radius:6px;background:${m.color}"></span><span>${esc(m.id === S.me ? (S.name || 'Me') + ' (you)' : m.name)}</span></div>`).join('')}</div>
+       <label class="f">Code — anyone who enters it joins this group</label>
+       <div class="row" style="margin-top:0"><div class="code">${esc(g.code)}</div><button class="btn ghost small" data-gcopy="${esc(g.code)}" style="flex:none">Copy</button></div>
+       <div class="row"><button class="btn ghost small" data-ginv="${esc(g.code)}">Invite someone</button><button class="btn danger small" data-gleave="${esc(g.code)}">Leave group</button></div>
+     </div>`).join('')
+    + (G.length ? `<div class="row" style="margin-top:14px"><span class="mute">${S.lastSyncAt ? 'Last synced ' + new Date(S.lastSyncAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Not synced yet'}</span><button class="btn ghost small" id="syncNow" style="flex:none">Sync now</button></div>` : '')
+    + `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px">
+       <label class="f">${G.length ? 'Create another group' : 'Create a group'}</label>
+       <div class="row" style="margin-top:0"><input type="text" id="newG" placeholder="Group name, e.g. Family"><button class="btn small" id="mkCode" style="flex:none">Create</button></div>
+       <label class="f">Join a group</label>
+       <div class="row" style="margin-top:0"><input type="text" id="joinCode" placeholder="Paste a code you were sent" autocapitalize="off" autocomplete="off"><button class="btn ghost small" id="join" style="flex:none">Join</button></div></div>`;
   return `
   <div class="card"><h3>You</h3>
     <label class="f">Your name</label><input type="text" id="sName" value="${esc(S.name)}" placeholder="e.g. Rashmi">
     <div class="row"><div><label class="f">Usually wake at</label><input type="time" id="sWake" value="${S.wake}"></div>
     <div><label class="f">Usually sleep at</label><input type="time" id="sSleep" value="${S.sleep}"></div></div>
   </div>
-  <div class="card"><h3>👨‍👩‍👦 Your group</h3>${share}</div>
+  <div class="card"><h3>👨‍👩‍👦 Your groups</h3>${share}</div>
   <div class="card"><h3>⏰ Hourly check-ins</h3>
     <p class="mute" style="margin-top:0">Uses the free <b>ntfy</b> app. Install it, tap <b>+</b>, and subscribe to your personal topic:</p>
     <div class="row"><input type="text" readonly value="${S.topic}" id="sTopic"><button class="btn ghost small" id="cpy" style="flex:none">Copy</button></div>
@@ -504,7 +521,7 @@ function viewSettings(){
   <div class="card"><h3>Tags</h3><p class="mute" style="margin-top:0">Suggestions shown when you log. Add new ones right from the log screen.</p>
     ${S.tags.map((t, i) => `<div class="tagrow"><input type="color" data-ti="${i}" value="${t.c}"><span>${esc(t.n)}</span><button data-tdel="${i}" aria-label="Remove">✕</button></div>`).join('')}
   </div>
-  <div class="card"><h3>Your data</h3><p class="mute" style="margin-top:0">Saved on this phone${S.couple ? ' and in your shared space' : ''}. A backup now and then doesn't hurt.</p>
+  <div class="card"><h3>Your data</h3><p class="mute" style="margin-top:0">Saved on this phone${groups().length ? ' and shared with your groups' : ''}. A backup now and then doesn't hurt.</p>
     <div class="row"><button class="btn ghost small" id="exp">Back up (JSON)</button><button class="btn ghost small" id="csv">Export CSV</button></div>
     <div class="row"><button class="btn ghost small" id="imp">Restore backup</button><input type="file" id="impf" accept=".json,application/json" class="hide"></div>
   </div>
@@ -514,26 +531,41 @@ function viewSettings(){
 /* ---------- sync (Supabase) ---------- */
 let syncing = null;
 function sync(){ return syncing ||= doSync().finally(() => syncing = null) }
-async function doSync(){
-  if (!SUPA_URL || !S.couple || !navigator.onLine) return;
-  const dirty = Object.values(E).filter(e => e.dirty), sent = dirty.map(e => [e.id, e.u]);
+async function rpc(code, since, ups){
   const headers = { 'Content-Type': 'application/json', apikey: SUPA_KEY };
   if (!SUPA_KEY.startsWith('sb_')) headers.Authorization = 'Bearer ' + SUPA_KEY;
-  const r = await fetch(SUPA_URL + '/rest/v1/rpc/hourly_sync', { method: 'POST', headers, body: JSON.stringify({
-    p_couple: S.couple, p_since: S.lastSync,
-    p_upserts: dirty.map(e => ({ id: e.id, person: e.person, pname: e.pname, day: e.day, s: e.s, e: e.e, text: e.text, tags: e.tags, del: !!e.del }))
-  }) });
+  const r = await fetch(SUPA_URL + '/rest/v1/rpc/hourly_sync', { method: 'POST', headers, body: JSON.stringify({ p_couple: code, p_since: since || null, p_upserts: ups }) });
   if (!r.ok) throw new Error('sync ' + r.status);
-  const rows = await r.json();
-  for (const [id, u] of sent) if (E[id] && E[id].u === u) delete E[id].dirty;
-  let max = S.lastSync, changed = false;
-  for (const x of rows) {
-    if (!max || x.updated_at > max) max = x.updated_at;
-    if (E[x.id]?.dirty || (E[x.id] && mine(E[x.id]) && sent.some(([id]) => id === x.id))) continue;
-    E[x.id] = { id: x.id, person: x.person, pname: x.pname, day: x.day, s: x.start_min, e: x.end_min, text: x.text, tags: x.tags || [], del: x.deleted, u: Date.parse(x.updated_at) };
-    changed = true;
+  return r.json();
+}
+// The same entry gets a different (but fixed) id in each group, so groups never collide.
+async function gid(id, g){
+  if (g.raw) return id;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id + '|' + g.code)));
+  const x = [...h.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0,8)}-${x.slice(8,12)}-${x.slice(12,16)}-${x.slice(16,20)}-${x.slice(20,32)}`;
+}
+const row = async (e, g, over = {}) => ({ id: await gid(e.id, g), person: e.person, pname: e.pname, day: e.day, s: e.s, e: e.e, text: e.text, tags: e.tags, del: !!e.del, ...over });
+async function doSync(){
+  if (!SUPA_URL || !groups().length || !navigator.onLine) return;
+  let changed = false;
+  for (const g of [...groups()]) {
+    const mineNew = Object.values(E).filter(e => mine(e) && e.u > (g.pushed || 0));
+    const grpRows = Object.values(E).filter(e => e.person === 'group' && e.g === g.code && e.dirty);
+    const ups = [];
+    for (const e of mineNew) ups.push(await row(e, g));
+    for (const e of grpRows) ups.push({ id: e.id, person: 'group', pname: '', day: META, s: null, e: null, text: e.text, tags: [], del: !!e.del });
+    const maxU = Math.max(g.pushed || 0, ...mineNew.map(e => e.u));
+    const rows = await rpc(g.code, g.since, ups);
+    g.pushed = maxU; for (const e of grpRows) delete e.dirty;
+    for (const x of rows) {
+      if (!g.since || x.updated_at > g.since) g.since = x.updated_at;
+      if (x.person === S.me || E[x.id]?.dirty) continue;
+      E[x.id] = { id: x.id, g: g.code, person: x.person, pname: x.pname, day: x.day, s: x.start_min, e: x.end_min, text: x.text, tags: x.tags || [], del: x.deleted, u: Date.parse(x.updated_at) };
+      changed = true;
+    }
   }
-  S.lastSync = max; saveS(); saveE();
+  S.lastSyncAt = Date.now(); saveS(); saveE();
   if (changed && !edit) render();
 }
 const trySync = () => sync().catch(() => {});
@@ -582,33 +614,43 @@ function bind(){
   };
   if (view !== 'set') return;
   $('#sName').onchange = e => { S.name = e.target.value.trim(); saveS();
-    for (const x of Object.values(E)) if (mine(x)) Object.assign(x, { pname: S.name, u: Date.now(), dirty: 1 }); saveE(); renderHeader(); trySync() };
+    for (const x of Object.values(E)) if (mine(x)) Object.assign(x, { pname: S.name, u: Date.now() }); saveE(); renderHeader(); trySync() };
   $('#sWake').onchange = e => { S.wake = e.target.value || '08:00'; saveS() };
   $('#sSleep').onchange = e => { S.sleep = e.target.value || '23:00'; saveS() };
-  const linked = () => { touchMember(); for (const x of Object.values(E)) if (mine(x)) x.dirty = 1; S.lastSync = null; saveS(); saveE(); toast('Linking…');
+  const linked = code => { S.active = code; touchMember(); saveS(); toast('Linking…');
     sync().then(() => { toast('Linked ✓'); render() }).catch(() => toast('Could not reach the shared space, will retry')) };
-  if ($('#mkCode')) $('#mkCode').onclick = () => {
+  $('#mkCode').onclick = () => {
     if (!S.name) return toast('Add your name first');
-    const gn = $('#newG').value.trim();
-    S.couple = 'hly-' + rnd(6) + '-' + rnd(6) + '-' + rnd(6); if (gn) setGroupName(gn); linked(); render();
+    const code = 'hly-' + rnd(6) + '-' + rnd(6) + '-' + rnd(6), gn = $('#newG').value.trim();
+    groups().push({ code, since: null, pushed: 0 }); if (gn) setGroupName(code, gn); linked(code); render();
   };
-  if ($('#join')) $('#join').onclick = () => {
+  $('#join').onclick = () => {
     const c = $('#joinCode').value.trim().toLowerCase();
     if (!/^hly-[a-z0-9]{6}-[a-z0-9]{6}-[a-z0-9]{6}$/.test(c)) return toast('That code doesn\'t look right — copy it exactly');
     if (!S.name) return toast('Add your name first');
-    S.couple = c; linked(); render();
+    if (groups().some(g => g.code === c)) return toast('You\'re already in this group');
+    groups().push({ code: c, since: null, pushed: 0 }); linked(c); render();
   };
-  if ($('#cpCode')) $('#cpCode').onclick = async () => {
-    const text = `Join ${groupName() ? 'our group "' + groupName() + '"' : 'me'} on Hourly 🕐\n1. Open ${appURL()} and add it to your home screen\n2. Settings → Your group → enter this code → Join:\n${S.couple}`;
-    if (navigator.share) { try { await navigator.share({ text }) } catch {} } else { await navigator.clipboard.writeText(S.couple); toast('Code copied') }
-  };
-  if ($('#gName')) $('#gName').onchange = e => { setGroupName(e.target.value.trim()); trySync(); toast('Group name saved') };
+  $$('[data-gcopy]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.gcopy); toast('Code copied ✓') }
+    catch { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Code selected, tap Copy') }
+  });
+  $$('[data-ginv]').forEach(b => b.onclick = async () => {
+    const c = b.dataset.ginv, n = groupName(c);
+    const text = `Join ${n ? 'our group "' + n + '"' : 'me'} on Hourly 🕐\n1. Open ${appURL()} and add it to your home screen\n2. Settings → Your groups → Join a group → paste this code:\n${c}`;
+    if (navigator.share) { try { await navigator.share({ text }) } catch {} } else { await navigator.clipboard.writeText(text); toast('Invite copied') }
+  });
+  $$('[data-gname]').forEach(i => i.onchange = () => { setGroupName(i.dataset.gname, i.value.trim()); trySync(); toast('Group name saved'); renderHeader() });
   if ($('#syncNow')) $('#syncNow').onclick = () => sync().then(() => { toast('Synced ✓'); render() }).catch(() => toast('Could not sync — are you online?'));
-  if ($('#leave')) $('#leave').onclick = () => {
-    if (!confirm('Unlink this phone? Your own entries stay here; the others\' disappear from this phone.')) return;
-    for (const [id, x] of Object.entries(E)) if (!mine(x)) delete E[id];
-    S.couple = ''; S.lastSync = null; who = 'me'; saveS(); saveE(); render();
-  };
+  $$('[data-gleave]').forEach(b => b.onclick = async () => {
+    const code = b.dataset.gleave, g = groups().find(x => x.code === code);
+    if (!confirm(`Leave "${gLabel(code)}"? Your entries are removed from this group, and its members' entries disappear from this phone.`)) return;
+    try { const ups = []; for (const e of Object.values(E).filter(mine)) ups.push(await row(e, g, { text: '', tags: [], del: true })); await rpc(code, new Date().toISOString(), ups) }
+    catch { if (!confirm('Could not reach the server to remove your entries from that group. Leave anyway?')) return }
+    for (const [id, x] of Object.entries(E)) if (x.g === code) delete E[id];
+    S.groups = groups().filter(x => x.code !== code); if (S.active === code) S.active = S.groups[0]?.code; who = 'me';
+    saveS(); saveE(); render(); toast('Left the group');
+  });
   $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(S.topic); toast('Topic copied') } catch { $('#sTopic').select() } };
   $('#test').onclick = async () => { try { await ntfy({ title: 'Hourly test ✓', message: 'Check-ins reach this phone. You are set!' }); toast('Sent — check the ntfy app') } catch { toast('Could not reach ntfy — are you online?') } };
   $('#rem').onclick = async () => {
@@ -640,7 +682,7 @@ let lastToday = todayKey();
 function refresh(){ const t = todayKey(); if (t !== lastToday) { if (day === lastToday) day = t; lastToday = t } if (!edit) render(); topUpReminders().catch(() => {}); trySync() }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });
 setInterval(() => { if (!document.hidden) { trySync(); if (!edit && view === 'log') render() } }, 60000);
-if (S.couple && !E[S.me]) touchMember();
+if (groups().length && !E[S.me]) touchMember();
 render();
 topUpReminders().catch(() => {});
 trySync();
