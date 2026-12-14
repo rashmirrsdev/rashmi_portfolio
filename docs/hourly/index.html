@@ -111,7 +111,7 @@ h3{font-size:15px;margin:0 0 8px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = '2.3';
+const VERSION = '2.4';
 // Shared space (Supabase). Empty = this phone only.
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
@@ -161,12 +161,39 @@ const DEFAULT_TAGS = [
 ].map(([n, c, k]) => ({ n, c, k: k.split(' ') }));
 const hashColor = s => PALETTE[[...s].reduce((a, ch) => (a*31 + ch.charCodeAt(0)) >>> 0, 7) % PALETTE.length];
 const tagColor = n => (S.tags.find(t => t.n.toLowerCase() === n.toLowerCase()) || {}).c || hashColor(n.toLowerCase());
-const chip = n => `<span class="chip" style="--c:${tagColor(n)}">${esc(n)}</span>`;
+const chip = (n, m) => `<span class="chip" style="--c:${tagColor(n)}">${esc(n)}${m ? ' · ' + dur(m) : ''}</span>`;
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function autoTags(text){
   const t = ' ' + text.toLowerCase() + ' ';
   return S.tags.filter(tag => [tag.n.toLowerCase(), ...(tag.k || [])].some(w => w && new RegExp('(^|[^a-z0-9])' + reEsc(w) + '([^a-z0-9]|$)').test(t))).map(t => t.n);
 }
+
+/* ---------- splitting an entry's time across its tags ---------- */
+// "studied 30 min, then TV" in a 1-hour entry → Study 30m, TV gets the other 30m.
+const DUR = /(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b(?:\s*(\d+)\s*(?:m|min|mins|minutes)\b)?|(\d+)\s*(?:m|min|mins|minute|minutes)\b|half\s+an?\s+hour|half\s+hour|quarter\s+of\s+an\s+hour|\b(?:an|one)\s+hour/i;
+function durOf(c){
+  const m = c.match(DUR); if (!m) return null; const w = m[0].toLowerCase();
+  if (w.startsWith('half')) return 30; if (w.startsWith('quarter')) return 15; if (/(an|one)\s+hour/.test(w) && !m[1]) return 60;
+  return m[1] ? Math.round(parseFloat(m[1]) * 60) + (m[2] ? +m[2] : 0) : +m[3];
+}
+function textSplit(text){
+  const out = {};
+  for (const c of text.split(/[,;\n+&]|\band\b|\bthen\b|\bwhile\b|\bplus\b/i)) {
+    const d = durOf(c); if (d == null) continue;
+    const t = autoTags(c); if (t.length === 1 && out[t[0]] == null) out[t[0]] = d;
+  }
+  return out;
+}
+// Tags with fixed minutes get them; the rest share whatever is left evenly.
+function splitTime(tags, total, fixed = {}){
+  const out = {}; let used = 0; const rest = [];
+  for (const t of tags) if (fixed[t] != null) { out[t] = fixed[t]; used += fixed[t] } else rest.push(t);
+  const left = Math.max(0, total - used);
+  rest.forEach((t, i) => out[t] = Math.floor(left / rest.length) + (i < left % rest.length ? 1 : 0));
+  return out;
+}
+const entryDur = e => e.s != null && e.e != null && e.e > e.s ? e.e - e.s : 0;
+const cleanSplit = (tags, fixed) => { const o = {}; if (tags.length > 1) for (const t of tags) if (fixed[t] != null) o[t] = fixed[t]; return Object.keys(o).length ? o : undefined };
 
 /* ---------- state ---------- */
 let S = store.get('hourly2.settings', null);
@@ -291,7 +318,7 @@ function viewLog(){
     const len = e.s != null && e.e != null && e.e > e.s ? `<br>${dur(e.e - e.s)}` : '';
     h += `<button class="ent ${mine(e) ? '' : 'ro'}" ${mine(e) ? `data-id="${e.id}"` : ''}><div class="bar" style="background:${color}"></div>
       <div class="t">${e.s != null ? fmt(e.s) + (e.e != null ? '–<br>' + fmt(e.e) : '') : '—'}<span style="opacity:.75">${len}</span></div>
-      <div class="b"><div class="x">${e.text ? esc(e.text) : '<i>(no note)</i>'}</div>${e.tags.length ? `<div class="chips">${e.tags.map(chip).join('')}</div>` : ''}
+      <div class="b"><div class="x">${e.text ? esc(e.text) : '<i>(no note)</i>'}</div>${e.tags.length ? `<div class="chips">${(sp => e.tags.map(t => chip(t, e.tags.length > 1 ? sp[t] : 0)).join(''))(splitTime(e.tags, entryDur(e), e.split))}</div>` : ''}
       ${who === 'all' ? `<div class="who" style="color:${pc}">${esc(mine(e) ? (S.name || 'Me') : person(e.person).name)}</div>` : ''}</div></button>`;
   }
   if (who === 'me' && isToday && lastEnd != null && nm - lastEnd >= 20)
@@ -348,7 +375,7 @@ function openComposer(id, preset){
   const { k: tk, m: nm } = nowInfo();
   const s0 = e ? e.s : preset?.s ?? defaultStart(day);
   const e0 = e ? e.e : preset?.e ?? (day === tk ? Math.max(Math.round(nm / 5) * 5, (s0 ?? 0) + 5) : (s0 ?? 480) + 60);
-  edit = { id, ref: s0 ?? hm(S.wake), tags: new Set(e ? e.tags : []), touched: new Set(), parsed: null };
+  edit = { id, ref: s0 ?? hm(S.wake), tags: new Set(e ? e.tags : []), touched: new Set(), parsed: null, fixed: { ...(e?.split || {}) }, manual: new Set(Object.keys(e?.split || {})) };
   const used = {}; for (const x of live()) for (const t of x.tags) used[t] = (used[t] || 0) + 1;
   const names = [...new Set([...S.tags.map(t => t.n), ...Object.keys(used)])].sort((a, b) => (used[b] || 0) - (used[a] || 0));
   $('#sheet').innerHTML = `
@@ -364,16 +391,29 @@ function openComposer(id, preset){
     <label class="f">Tags — optional, pick as many as fit</label>
     <div class="pick" id="pick">${names.map(n => `<button data-t="${esc(n)}" style="--c:${tagColor(n)}" class="${edit.tags.has(n) ? 'sel' : ''}">${esc(n)}</button>`).join('')}</div>
     <div class="row"><input type="text" id="nt" placeholder="New tag, e.g. GS1 notes"><button class="btn ghost small" id="ntb" style="flex:none">Add tag</button></div>
+    <div id="split"></div>
     <div class="row">
       ${e ? '<button class="btn danger" id="del">Delete</button>' : '<button class="btn ghost" id="cancel">Cancel</button>'}
       <button class="btn" id="save">Save</button>
     </div>`;
   $('#sh').classList.add('open');
-  const setTag = (n, on) => { on ? edit.tags.add(n) : edit.tags.delete(n); const b = $$('#pick button').find(x => x.dataset.t === n); if (b) b.classList.toggle('sel', on) };
+  const total = () => { const a = fromInput($('#ts').value); let b = fromInput($('#te').value); if (a != null && b != null && b <= a) b += 1440; return a != null && b != null ? b - a : 0 };
+  const renderSplit = () => {
+    const box = $('#split'), tags = [...edit.tags], T = total();
+    for (const k of Object.keys(edit.fixed)) if (!edit.tags.has(k)) delete edit.fixed[k];
+    if (tags.length < 2 || (!T && !Object.keys(edit.fixed).length)) { box.innerHTML = ''; return }
+    const sp = splitTime(tags, T, edit.fixed);
+    box.innerHTML = `<label class="f">Time split — change only if it's off${T ? ` (total ${dur(T)})` : ''}</label>`
+      + tags.map(t => `<div class="tagrow"><span style="flex:none;width:10px;height:10px;border-radius:5px;background:${tagColor(t)}"></span><span>${esc(t)}</span><button data-sp="${esc(t)}" data-d="-5" class="btn ghost small" aria-label="Less">−</button><b style="min-width:58px;text-align:center">${dur(sp[t]) || '0m'}</b><button data-sp="${esc(t)}" data-d="5" class="btn ghost small" aria-label="More">+</button></div>`).join('')
+      + (Object.keys(edit.fixed).length ? '<button class="gap" id="spreset">Reset to an even split</button>' : '');
+    $$('[data-sp]', box).forEach(b => b.onclick = () => { const t = b.dataset.sp, v = Math.max(0, (sp[t] || 0) + +b.dataset.d); edit.fixed[t] = T ? Math.min(T, v) : v; edit.manual.add(t); renderSplit() });
+    if ($('#spreset')) $('#spreset').onclick = () => { edit.fixed = {}; edit.manual.clear(); renderSplit() };
+  };
+  const setTag = (n, on) => { on ? edit.tags.add(n) : edit.tags.delete(n); const b = $$('#pick button').find(x => x.dataset.t === n); if (b) b.classList.toggle('sel', on); renderSplit() };
   const tapTag = n => { edit.touched.add(n); setTag(n, !edit.tags.has(n)) };
   $$('#pick button').forEach(b => b.onclick = () => tapTag(b.dataset.t));
   $('#ntb').onclick = () => {
-    const n = $('#nt').value.trim().replace(/\s+/g, ' '); if (!n) return;
+    const n = $('#nt').value.trim().replace(/[|]/g, '').replace(/\s+/g, ' '); if (!n) return;
     const ex = names.find(x => x.toLowerCase() === n.toLowerCase());
     if (!ex) {
       S.tags.push({ n, c: hashColor(n.toLowerCase()), k: [] }); saveS(); names.push(n);
@@ -382,7 +422,8 @@ function openComposer(id, preset){
     }
     edit.touched.add(ex || n); setTag(ex || n, true); $('#nt').value = '';
   };
-  if ($('#tnow')) $('#tnow').onclick = () => { $('#te').value = toInput(nowInfo().m) };
+  if ($('#tnow')) $('#tnow').onclick = () => { $('#te').value = toInput(nowInfo().m); renderSplit() };
+  $('#ts').onchange = $('#te').onchange = renderSplit;
   const flip = x => x == null ? x : x + 720 < DAY_END ? x + 720 : x - 720;
   const onText = () => {
     const txt = $('#tx').value;
@@ -398,12 +439,17 @@ function openComposer(id, preset){
       $('#hint').textContent = `⏱ ${fmt(x.s)}${x.e != null ? '–' + fmt(x.e) : ''} picked up from your text`;
     } else $('#hint').textContent = '';
     if (p.length <= 1) { const auto = new Set(autoTags(txt)); for (const n of names) if (!edit.touched.has(n)) setTag(n, auto.has(n)) }
+    const fromText = p.length <= 1 ? textSplit(p[0]?.text ?? txt) : {};
+    for (const k of Object.keys(edit.fixed)) if (!edit.manual.has(k)) delete edit.fixed[k];
+    for (const [k, v] of Object.entries(fromText)) if (!edit.manual.has(k)) edit.fixed[k] = v;
+    renderSplit();
   };
   $('#tx').oninput = onText;
   if (e) edit.touched = new Set(names); // editing: leave tags as they were
   if ($('#cancel')) $('#cancel').onclick = closeSheet;
   if ($('#del')) $('#del').onclick = () => { if (confirm('Delete this entry?')) { Object.assign(E[id], { del: true, u: Date.now(), dirty: 1 }); saveE(); closeSheet(); render(); trySync() } };
   $('#save').onclick = saveEntry;
+  renderSplit();
   if (!e) setTimeout(() => $('#tx').focus(), 250);
 }
 function saveEntry(){
@@ -411,7 +457,7 @@ function saveEntry(){
   const p = edit.parsed || parseText(txt, edit.ref);
   const base = { person: S.me, pname: S.name, day, u: Date.now(), dirty: 1, del: false };
   if (!edit.id && p.length > 1 && p.some(x => x.s != null)) {
-    for (const x of p) { const id = uuid(); E[id] = { ...base, id, s: x.s ?? null, e: x.e ?? null, text: x.text, tags: autoTags(x.text) } }
+    for (const x of p) { const id = uuid(); E[id] = { ...base, id, s: x.s ?? null, e: x.e ?? null, text: x.text, tags: autoTags(x.text) }; E[id].split = cleanSplit(E[id].tags, textSplit(x.text)) }
     saveE(); closeSheet(); render(); toast(`Saved ${p.length} entries ✓`); trySync(); return;
   }
   let s = fromInput($('#ts').value), e = fromInput($('#te').value);
@@ -420,7 +466,7 @@ function saveEntry(){
   const text = p.length === 1 && p[0].s != null ? p[0].text : txt;
   if (!text && !edit.tags.size) return toast('Write a few words or pick a tag');
   const id = edit.id || uuid();
-  E[id] = { ...(E[id] || {}), ...base, id, s, e, text, tags: [...edit.tags] };
+  E[id] = { ...(E[id] || {}), ...base, id, s, e, text, tags: [...edit.tags], split: cleanSplit([...edit.tags], edit.fixed) };
   saveE(); closeSheet(); render(); toast('Saved ✓'); trySync();
 }
 function closeSheet(){ $('#sh').classList.remove('open'); edit = null }
@@ -430,9 +476,9 @@ $('#shbg').onclick = closeSheet;
 function analyse(list){
   const tags = {}, untagged = { n: 0, t: 0 };
   for (const e of list) {
-    const d = e.s != null && e.e != null && e.e > e.s ? e.e - e.s : 0;
+    const d = entryDur(e), sp = splitTime(e.tags, d, e.split);
     if (!e.tags.length) { untagged.n++; untagged.t += d }
-    for (const t of e.tags) { tags[t] ||= { n: 0, t: 0 }; tags[t].n++; tags[t].t += d }
+    for (const t of e.tags) { tags[t] ||= { n: 0, t: 0 }; tags[t].n++; tags[t].t += sp[t] }
   }
   const iv = list.filter(e => e.s != null && e.e != null && e.e > e.s).map(e => [e.s, e.e]).sort((a, b) => a[0] - b[0]);
   let covered = 0, cur = null;
@@ -468,7 +514,7 @@ function viewSummary(){
   let h = who === 'all'
     ? members().map((m, i) => personSummary(i === 0 ? 'me' : m.id, i === 0 ? (S.name || 'Me') : m.name, m.color)).join('')
     : personSummary(who, who === 'me' ? '' : person(who).name, person(who).color);
-  h += `<p class="mute">Times add up per tag, so an entry with two tags counts toward both.</p>`;
+  h += `<p class="mute">When an entry has several tags, its time is shared between them (evenly, unless you set a split).</p>`;
   if (who === 'me' || who === 'all') h += `<div class="row"><button class="btn ghost" id="share">Share my day as text</button></div>`;
   return h;
 }
@@ -476,7 +522,7 @@ function summaryText(){
   const d = dateOf(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const list = entriesFor(day, 'me');
   let s = `${S.name || 'My day'} — ${d}\n`;
-  s += list.map(e => `${e.s != null ? fmt(e.s) + (e.e != null ? '–' + fmt(e.e) : '') : '•'}  ${e.text || ''}${e.tags.length ? ' [' + e.tags.join(', ') + ']' : ''}`).join('\n');
+  s += list.map(e => `${e.s != null ? fmt(e.s) + (e.e != null ? '–' + fmt(e.e) : '') : '•'}  ${e.text || ''}${e.tags.length ? ' [' + (sp => e.tags.map(t => e.tags.length > 1 && sp[t] ? t + ' ' + dur(sp[t]) : t).join(', '))(splitTime(e.tags, entryDur(e), e.split)) + ']' : ''}`).join('\n');
   const A = analyse(list);
   const top = Object.entries(A.tags).sort((a, b) => b[1].t - a[1].t || b[1].n - a[1].n).map(([n, v]) => `${n} ${v.t ? dur(v.t) : v.n + '×'}`);
   if (top.length) s += `\n\nMostly: ${top.join(' · ')}`;
@@ -545,7 +591,10 @@ async function gid(id, g){
   const x = [...h.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
   return `${x.slice(0,8)}-${x.slice(8,12)}-${x.slice(12,16)}-${x.slice(16,20)}-${x.slice(20,32)}`;
 }
-const row = async (e, g, over = {}) => ({ id: await gid(e.id, g), person: e.person, pname: e.pname, day: e.day, s: e.s, e: e.e, text: e.text, tags: e.tags, del: !!e.del, ...over });
+// A split travels inside the tag name ("Study|30"), so the database needs no new column.
+const encTags = e => e.tags.map(t => e.split?.[t] != null ? t + '|' + e.split[t] : t);
+function decTags(raw){ const tags = [], split = {}; for (const r of raw || []) { const m = r.match(/^(.*)\|(\d+)$/); if (m) { tags.push(m[1]); split[m[1]] = +m[2] } else tags.push(r) } return { tags, split: Object.keys(split).length ? split : undefined } }
+const row = async (e, g, over = {}) => ({ id: await gid(e.id, g), person: e.person, pname: e.pname, day: e.day, s: e.s, e: e.e, text: e.text, tags: encTags(e), del: !!e.del, ...over });
 async function doSync(){
   if (!SUPA_URL || !groups().length || !navigator.onLine) return;
   let changed = false;
@@ -561,7 +610,7 @@ async function doSync(){
     for (const x of rows) {
       if (!g.since || x.updated_at > g.since) g.since = x.updated_at;
       if (x.person === S.me || E[x.id]?.dirty) continue;
-      E[x.id] = { id: x.id, g: g.code, person: x.person, pname: x.pname, day: x.day, s: x.start_min, e: x.end_min, text: x.text, tags: x.tags || [], del: x.deleted, u: Date.parse(x.updated_at) };
+      E[x.id] = { id: x.id, g: g.code, person: x.person, pname: x.pname, day: x.day, s: x.start_min, e: x.end_min, text: x.text, ...decTags(x.tags), del: x.deleted, u: Date.parse(x.updated_at) };
       changed = true;
     }
   }
