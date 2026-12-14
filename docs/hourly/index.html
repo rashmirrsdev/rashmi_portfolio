@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17161a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Hourly">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Hourly</title>
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--ink:#1f1d1a;--mute:#7a746c;--line:#e6e0d6;--acc:#3b5bdb;--warn:#c2410c;--ok:#2f9e44}
+@media (prefers-color-scheme:dark){:root{--bg:#17161a;--card:#222126;--ink:#eeeae4;--mute:#9a948c;--line:#34323a;--acc:#748ffc;--warn:#fb923c;--ok:#69db7c}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 8px;display:flex;align-items:center;gap:8px}
+header h1{font-size:20px;margin:0;flex:1}
+header small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.ib{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:38px;height:38px;font-size:18px}
+main{padding:0 16px 16px;max-width:560px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.banner{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:10px 12px;margin:8px 0}
+.banner.done{border-left-color:var(--ok)}
+.banner span{flex:1;font-size:15px}
+.btn{border:0;background:var(--acc);color:#fff;border-radius:10px;padding:10px 14px;font:600 15px inherit;font-family:inherit}
+.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
+.btn.small{padding:7px 10px;font-size:14px}
+.btn.danger{background:transparent;color:var(--warn);border:1px solid var(--line)}
+.slot{display:flex;gap:12px;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:10px 12px;width:100%;text-align:left;color:inherit;font:inherit}
+.slot .t{width:78px;flex:none;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;padding-top:2px}
+.slot .b{flex:1;min-width:0}
+.slot .c{font-weight:600}
+.slot .n{font-size:14px;color:var(--mute);margin-top:2px;overflow-wrap:anywhere}
+.slot.empty{border-style:dashed;background:transparent}
+.slot.empty .c{color:var(--warn);font-weight:500}
+.slot.now .c{color:var(--mute)}
+.slot .bar{width:5px;border-radius:3px;flex:none}
+.add{display:block;width:100%;background:none;border:0;color:var(--mute);font:14px inherit;font-family:inherit;padding:8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;background:none;border:0;padding:10px 0 12px;font:500 12px inherit;font-family:inherit;color:var(--mute)}
+nav button b{display:block;font-size:20px;font-weight:400}
+nav button.on{color:var(--acc)}
+.sheet-bg{position:fixed;inset:0;background:#0006;z-index:10;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;transform:translateY(105%);transition:transform .2s;max-width:560px;margin:0 auto}
+.open .sheet-bg{display:block}.open .sheet{transform:none}
+.sheet h2{margin:0 0 2px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.cat{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 4px;text-align:center;font:13px/1.2 inherit;font-family:inherit;color:var(--ink);min-height:64px}
+.cat i{display:block;font-style:normal;font-size:22px;margin-bottom:3px}
+.cat.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+textarea,input[type=text],input[type=time]{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px;font:16px inherit;font-family:inherit}
+textarea{min-height:56px;resize:vertical}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.row>*{flex:1}
+.focus{display:flex;gap:8px;margin-top:10px}
+.focus button{flex:1;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 2px;font:13px inherit;font-family:inherit}
+.focus button.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.strip{display:flex;height:28px;border-radius:8px;overflow:hidden;gap:2px}
+.strip div{flex:1;background:var(--line)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:22px}
+.stats span{font-size:12px;color:var(--mute)}
+.cb{margin:10px 0}
+.cb .l{display:flex;justify-content:space-between;font-size:14px}
+.cb .l span{color:var(--mute);font-variant-numeric:tabular-nums}
+.cb .track{height:10px;background:var(--line);border-radius:5px;margin-top:4px;overflow:hidden}
+.cb .track div{height:100%;border-radius:5px}
+h3{font-size:15px;margin:0 0 8px}
+.mute{color:var(--mute);font-size:14px}
+.catrow{display:flex;gap:8px;align-items:center;margin:6px 0}
+.catrow input.e{width:54px;flex:none;text-align:center}
+.catrow input[type=color]{width:40px;height:40px;border:0;background:none;padding:0;flex:none}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <button class="ib" id="prev" aria-label="Previous day">‹</button>
+  <h1 id="title">Today<small id="sub"></small></h1>
+  <button class="ib" id="next" aria-label="Next day">›</button>
+</header>
+<main id="main"></main>
+<nav>
+  <button data-v="today" class="on"><b>⏱</b>Log</button>
+  <button data-v="sum"><b>📊</b>Summary</button>
+  <button data-v="set"><b>⚙︎</b>Settings</button>
+</nav>
+<div id="sh"><div class="sheet-bg" id="shbg"></div><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const VERSION = '1.0';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d } catch { return d } },
+  set(k, v){ localStorage.setItem(k, JSON.stringify(v)) }
+};
+const pad = n => String(n).padStart(2,'0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dateOf = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d) };
+const addDays = (k, n) => { const d = dateOf(k); d.setDate(d.getDate()+n); return keyOf(d) };
+const todayKey = () => keyOf(new Date());
+const hLabel = h => { h = ((h % 24) + 24) % 24; const ap = h < 12 ? 'am' : 'pm'; return (h % 12 || 12) + ap };
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+const DEFAULT_CATS = [
+  ['deep','Focused work','🎯','#3b5bdb'], ['work','Meetings / admin','💼','#748ffc'],
+  ['study','Study / learning','📚','#7048e8'], ['health','Exercise / walk','🏃','#2f9e44'],
+  ['self','Getting ready','🪥','#66a80f'], ['meals','Meals / cooking','🍲','#f08c00'],
+  ['chores','Chores / errands','🧺','#a9883f'], ['family','Family / together','❤️','#e64980'],
+  ['social','Friends / calls','💬','#f783ac'], ['fun','TV / hobbies','🎬','#15aabf'],
+  ['screen','Phone / scrolling','📱','#e03131'], ['travel','Commute / travel','🚗','#5c636a'],
+  ['rest','Rest / nap','😴','#adb5bd'], ['other','Other','✳️','#ced4da']
+].map(([id,label,emoji,color]) => ({id,label,emoji,color}));
+
+const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+let S = store.get('hourly.settings', null) || {
+  name: '', wake: '08:00', sleep: '23:00', cats: DEFAULT_CATS,
+  topic: 'hourly-' + rnd(), remind: false, scheduled: [], tapOpens: !isIOS
+};
+let L = store.get('hourly.logs', {});
+const saveS = () => store.set('hourly.settings', S);
+const saveL = () => store.set('hourly.logs', L);
+
+let view = 'today', day = todayKey();
+const dayObj = k => (L[k] ||= { s: {} });
+const cat = id => S.cats.find(c => c.id === id) || { id, label: id, emoji: '•', color: '#999' };
+const hourOf = t => parseInt(t, 10);
+const sleepHour = () => { const h = hourOf(S.sleep); return h <= 4 ? 24 : h }; // past-midnight bedtimes cap at midnight
+
+function slotsFor(k){
+  const d = L[k] || { s: {} };
+  const logged = Object.keys(d.s).map(Number);
+  let start = d.wake ?? hourOf(S.wake);
+  let end = d.end ?? (sleepHour() - 1);
+  if (k === todayKey()) end = Math.min(end, new Date().getHours());
+  if (k > todayKey()) return [];
+  const hs = new Set(logged);
+  for (let h = start; h <= end; h++) hs.add(h);
+  return [...hs].filter(h => h >= 0 && h <= 23).sort((a,b) => a-b);
+}
+const unlogged = k => {
+  const now = new Date().getHours(), t = k === todayKey();
+  return slotsFor(k).filter(h => !(L[k]?.s[h]) && !(t && h === now));
+};
+
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200) }
+
+/* ---------- header / nav ---------- */
+function renderHeader(){
+  const t = todayKey();
+  const d = dateOf(day);
+  const nice = d.toLocaleDateString(undefined, { weekday:'long', day:'numeric', month:'short' });
+  $('#title').firstChild.textContent = day === t ? 'Today' : day === addDays(t,-1) ? 'Yesterday' : d.toLocaleDateString(undefined,{weekday:'long'});
+  $('#sub').textContent = nice + (S.name ? ' · ' + S.name : '');
+  if (view === 'set') { $('#title').firstChild.textContent = 'Settings'; $('#sub').textContent = S.name || '' }
+  $('#next').style.visibility = day >= t ? 'hidden' : 'visible';
+  $('#prev').style.visibility = view === 'set' ? 'hidden' : 'visible';
+  $('#next').style.visibility = view === 'set' || day >= t ? 'hidden' : 'visible';
+}
+$('#prev').onclick = () => { day = addDays(day,-1); render() };
+$('#next').onclick = () => { if (day < todayKey()) { day = addDays(day,1); render() } };
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  view = b.dataset.v; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b)); render(); scrollTo(0,0);
+});
+
+function render(){
+  renderHeader();
+  $('#main').innerHTML = view === 'today' ? viewToday() : view === 'sum' ? viewSummary() : viewSettings();
+  bind();
+}
+
+/* ---------- Log view ---------- */
+function viewToday(){
+  const t = todayKey(), isToday = day === t, now = new Date().getHours();
+  const slots = slotsFor(day), miss = unlogged(day);
+  let h = '';
+  if (!S.name) h += `<div class="card"><h3>👋 Welcome to Hourly</h3><p class="mute">Each hour, note what you did. At night, see where your day went. Set your name, wake & sleep times in <b>Settings</b> first.</p><button class="btn small" data-go="set">Open settings</button></div>`;
+  if (slots.length && miss.length) h += `<div class="banner"><span><b>${miss.length}</b> hour${miss.length>1?'s':''} not logged yet</span><button class="btn small" data-log="${miss[0]}">Log now</button></div>`;
+  else if (slots.length && !isToday) h += `<div class="banner done"><span>All hours logged ✓</span></div>`;
+  if (!slots.length) h += `<div class="card mute">${isToday ? `Your day starts at ${hLabel(hourOf(S.wake))}. Up early?` : 'Nothing logged this day.'}</div>`;
+  if (slots.length || isToday) h += `<button class="add" data-add="before">＋ add an earlier hour</button>`;
+  for (const hr of slots){
+    const s = L[day]?.s[hr], live = isToday && hr === now;
+    if (s){
+      const c = cat(s.c);
+      h += `<button class="slot" data-log="${hr}"><div class="bar" style="background:${c.color}"></div><div class="t">${hLabel(hr)}–${hLabel(hr+1)}</div><div class="b"><div class="c">${c.emoji} ${esc(c.label)} ${s.f===1?'😊':s.f===-1?'😞':''}</div>${s.n?`<div class="n">${esc(s.n)}</div>`:''}</div></button>`;
+    } else {
+      h += `<button class="slot empty ${live?'now':''}" data-log="${hr}"><div class="t">${hLabel(hr)}–${hLabel(hr+1)}</div><div class="b"><div class="c">${live ? '⏳ In progress — tap to log early' : 'Tap to log'}</div></div></button>`;
+    }
+  }
+  if (!isToday && slots.length) h += `<button class="add" data-add="after">＋ add a later hour</button>`;
+  return h;
+}
+
+/* ---------- Log sheet ---------- */
+let edit = null;
+function openSheet(hr){
+  const s = L[day]?.s[hr] || {};
+  edit = { hr, c: s.c || null, n: s.n || '', f: s.f ?? null };
+  const prevHr = slotsFor(day).filter(x => x < hr && L[day]?.s[x]).pop();
+  const prev = prevHr != null ? L[day].s[prevHr] : null;
+  $('#sheet').innerHTML = `
+    <h2>${hLabel(hr)} – ${hLabel(hr+1)}</h2>
+    <div class="mute">What did you do this hour?</div>
+    ${prev ? `<button class="btn ghost small" id="same" style="margin-top:10px">↺ Same as before: ${cat(prev.c).emoji} ${esc(cat(prev.c).label)}</button>` : ''}
+    <div class="grid">${S.cats.filter(c => !c.off).map(c => `<button class="cat ${edit.c===c.id?'sel':''}" data-c="${c.id}"><i>${c.emoji}</i>${esc(c.label)}</button>`).join('')}</div>
+    <textarea id="note" placeholder="Note (optional) — e.g. 'project deck', 'lunch with Mumma'">${esc(edit.n)}</textarea>
+    <label class="f">Was this hour well spent?</label>
+    <div class="focus">
+      <button data-f="1" class="${edit.f===1?'sel':''}">😊 Yes</button>
+      <button data-f="0" class="${edit.f===0?'sel':''}">😐 Okay</button>
+      <button data-f="-1" class="${edit.f===-1?'sel':''}">😞 Wasted</button>
+    </div>
+    <div class="row">
+      ${L[day]?.s[hr] ? '<button class="btn danger" id="clr">Clear</button>' : '<button class="btn ghost" id="cancel">Cancel</button>'}
+      <button class="btn" id="save">Save</button>
+    </div>`;
+  $('#sh').classList.add('open');
+  $('#sheet').querySelectorAll('.cat').forEach(b => b.onclick = () => {
+    edit.c = b.dataset.c; $('#sheet').querySelectorAll('.cat').forEach(x => x.classList.toggle('sel', x === b));
+  });
+  $('#sheet').querySelectorAll('.focus button').forEach(b => b.onclick = () => {
+    const v = Number(b.dataset.f); edit.f = edit.f === v ? null : v;
+    $('#sheet').querySelectorAll('.focus button').forEach(x => x.classList.toggle('sel', Number(x.dataset.f) === edit.f));
+  });
+  if ($('#same')) $('#same').onclick = () => { edit.c = prev.c; if (!$('#note').value) $('#note').value = prev.n || ''; if (edit.f == null) edit.f = prev.f ?? null; save() };
+  if ($('#cancel')) $('#cancel').onclick = closeSheet;
+  if ($('#clr')) $('#clr').onclick = () => { delete dayObj(day).s[hr]; saveL(); closeSheet(); render() };
+  $('#save').onclick = save;
+}
+function save(){
+  if (!edit.c) return toast('Pick what you did first');
+  const o = { c: edit.c }; const n = $('#note').value.trim(); if (n) o.n = n; if (edit.f != null) o.f = edit.f;
+  dayObj(day).s[edit.hr] = o; saveL();
+  const next = unlogged(day).find(x => x > edit.hr) ?? unlogged(day)[0];
+  render();
+  if (next != null) { openSheet(next); toast('Saved ✓ — next hour') } else { closeSheet(); toast('Saved ✓') }
+}
+function closeSheet(){ $('#sh').classList.remove('open'); edit = null }
+$('#shbg').onclick = closeSheet;
+
+/* ---------- Summary ---------- */
+function totals(keys){
+  const t = {}; let n = 0, good = 0, bad = 0, rated = 0;
+  for (const k of keys) for (const s of Object.values(L[k]?.s || {})) {
+    t[s.c] = (t[s.c] || 0) + 1; n++;
+    if (s.f != null) { rated++; if (s.f === 1) good++; if (s.f === -1) bad++ }
+  }
+  return { t, n, good, bad, rated };
+}
+function bars(t, total, perDay){
+  return Object.entries(t).sort((a,b) => b[1]-a[1]).map(([id, v]) => { const c = cat(id);
+    return `<div class="cb"><div class="l">${c.emoji} ${esc(c.label)}<span>${perDay ? (v/perDay).toFixed(1)+'h/day' : v+'h'} · ${Math.round(v/total*100)}%</span></div><div class="track"><div style="width:${v/total*100}%;background:${c.color}"></div></div></div>` }).join('');
+}
+function viewSummary(){
+  const slots = slotsFor(day), T = totals([day]), miss = unlogged(day).length;
+  let h = `<div class="card"><h3>Your day, hour by hour</h3><div class="strip">${slots.map(hr => { const s = L[day]?.s[hr]; return `<div title="${hLabel(hr)}" style="${s ? 'background:'+cat(s.c).color : ''}"></div>` }).join('') || '<div></div>'}</div>
+    <div class="mute" style="display:flex;justify-content:space-between;margin-top:4px"><span>${slots.length ? hLabel(slots[0]) : ''}</span><span>${slots.length ? hLabel(slots.at(-1)+1) : ''}</span></div></div>`;
+  h += `<div class="card stats"><div><b>${T.n}h</b><span>logged</span></div><div><b>${T.rated ? Math.round(T.good/T.rated*100)+'%' : '–'}</b><span>well spent</span></div><div><b style="color:${miss?'var(--warn)':'inherit'}">${miss}h</b><span>unlogged</span></div></div>`;
+  if (T.n) h += `<div class="card"><h3>Where the time went</h3>${bars(T.t, T.n)}${T.bad ? `<p class="mute">😞 ${T.bad}h felt wasted${wastedOn([day])}</p>` : ''}</div>`;
+  const r = L[day]?.r || '';
+  h += `<div class="card"><h3>End-of-day reflection</h3><textarea id="refl" placeholder="What pulled my focus today? One thing I'll do differently tomorrow…">${esc(r)}</textarea></div>`;
+  const wk = Array.from({length:7}, (_, i) => addDays(day, -i)), W = totals(wk);
+  const days = wk.filter(k => Object.keys(L[k]?.s || {}).length).length;
+  if (W.n) h += `<div class="card"><h3>Last 7 days</h3><p class="mute" style="margin-top:0">${W.n}h logged over ${days} day${days>1?'s':''}${W.rated ? ` · ${Math.round(W.good/W.rated*100)}% well spent` : ''}</p>${bars(W.t, W.n, days)}${W.bad ? `<p class="mute">😞 ${W.bad}h felt wasted${wastedOn(wk)}</p>` : ''}</div>`;
+  h += `<div class="row"><button class="btn ghost" id="share">Share this day's summary</button></div>`;
+  return h;
+}
+function wastedOn(keys){
+  const t = {}; for (const k of keys) for (const s of Object.values(L[k]?.s || {})) if (s.f === -1) t[s.c] = (t[s.c]||0) + 1;
+  const top = Object.entries(t).sort((a,b) => b[1]-a[1]).slice(0,2).map(([id,v]) => `${cat(id).label.toLowerCase()} (${v}h)`);
+  return top.length ? ', mostly on ' + top.join(' and ') : '';
+}
+function summaryText(){
+  const T = totals([day]); const d = dateOf(day).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  let s = `${S.name ? S.name + "'s" : 'My'} day — ${d}\n`;
+  s += slotsFor(day).map(hr => { const x = L[day]?.s[hr]; return `${hLabel(hr).padEnd(4)} ${x ? cat(x.c).emoji + ' ' + cat(x.c).label + (x.n ? ' — ' + x.n : '') : '·'}` }).join('\n');
+  s += `\n\nTotals: ` + Object.entries(T.t).sort((a,b)=>b[1]-a[1]).map(([id,v]) => `${cat(id).emoji}${v}h`).join(' ');
+  if (T.rated) s += `\nWell spent: ${Math.round(T.good/T.rated*100)}%`;
+  if (L[day]?.r) s += `\nReflection: ${L[day].r}`;
+  return s;
+}
+
+/* ---------- Settings ---------- */
+function viewSettings(){
+  return `
+  <div class="card"><h3>You</h3>
+    <label class="f">Your name</label><input type="text" id="sName" value="${esc(S.name)}" placeholder="e.g. Rashmi">
+    <div class="row"><div><label class="f">Usually wake at</label><input type="time" id="sWake" value="${S.wake}" step="3600"></div>
+    <div><label class="f">Usually sleep at</label><input type="time" id="sSleep" value="${S.sleep}" step="3600"></div></div>
+  </div>
+  <div class="card"><h3>⏰ Hourly reminders</h3>
+    <p class="mute" style="margin-top:0">Uses the free <b>ntfy</b> app. Install it, tap <b>+</b>, and subscribe to this topic (keep it private, it's your personal channel):</p>
+    <div class="row"><input type="text" readonly value="${S.topic}" id="sTopic"><button class="btn ghost small" id="cpy" style="flex:none">Copy</button></div>
+    <div class="row"><button class="btn ghost small" id="test">Send test ping</button>
+      <button class="btn small" id="rem">${S.remind ? 'Reminders ON ✓' : 'Turn on reminders'}</button></div>
+    <p class="mute">${S.remind ? `Scheduled through ${esc(S.scheduled.at(-1) || '—')}. Each time you open Hourly, the next few days are topped up — open it at least once every 2 days. Pings fire at the end of each hour from ${hLabel(hourOf(S.wake)+1)} to ${hLabel(sleepHour())}.` : 'Once on, you get a ping at the end of every waking hour.'}</p>
+    <label class="mute" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tap" ${S.tapOpens?'checked':''}> Tapping the ping opens Hourly ${isIOS ? '(off is better on iPhone: it opens Safari, not your home-screen app)' : ''}</label>
+  </div>
+  <div class="card"><h3>Categories</h3><p class="mute" style="margin-top:0">Edit the emoji, name or colour. Untick to hide one.</p>
+    ${S.cats.map((c,i) => `<div class="catrow"><input type="checkbox" data-ci="${i}" data-k="on" ${c.off?'':'checked'}><input class="e" type="text" data-ci="${i}" data-k="emoji" value="${esc(c.emoji)}"><input type="text" data-ci="${i}" data-k="label" value="${esc(c.label)}"><input type="color" data-ci="${i}" data-k="color" value="${c.color}"></div>`).join('')}
+    <button class="btn ghost small" id="addCat" style="margin-top:6px">＋ Add category</button>
+  </div>
+  <div class="card"><h3>Your data</h3><p class="mute" style="margin-top:0">Everything stays on this phone. Back it up now and then.</p>
+    <div class="row"><button class="btn ghost small" id="exp">Back up (JSON)</button><button class="btn ghost small" id="csv">Export CSV</button></div>
+    <div class="row"><button class="btn ghost small" id="imp">Restore backup</button><input type="file" id="impf" accept=".json,application/json" class="hide"></div>
+  </div>
+  <p class="mute" style="text-align:center">Hourly v${VERSION}</p>`;
+}
+
+/* ---------- reminders (ntfy scheduled messages) ---------- */
+async function ntfy(msg){
+  const r = await fetch('https://ntfy.sh/', { method:'POST', body: JSON.stringify({ topic: S.topic, tags:['hourglass_flowing_sand'], ...msg }) });
+  if (!r.ok) throw new Error('ntfy ' + r.status);
+}
+const appURL = () => location.href.split('#')[0].split('?')[0];
+let topping = null;
+function topUpReminders(){ return topping ||= doTopUp().finally(() => topping = null) }
+async function doTopUp(){
+  if (!S.remind || !navigator.onLine) return;
+  const nowS = Date.now() / 1000;
+  for (let i = 0; i < 3; i++){
+    const k = addDays(todayKey(), i);
+    if (S.scheduled.includes(k)) continue;
+    const base = dateOf(k);
+    for (let h = hourOf(S.wake) + 1; h <= sleepHour(); h++){
+      const at = Math.floor(new Date(base.getFullYear(), base.getMonth(), base.getDate(), h).getTime() / 1000);
+      if (at < nowS + 30 || at > nowS + 70*3600) continue;
+      const m = { title: `${hLabel(h-1)}–${hLabel(h)} is done ⏳`, message: h === sleepHour() ? 'Log your last hour and take a look at your day 🌙' : 'What did you do this past hour? Log it in Hourly.', delay: String(at) };
+      if (S.tapOpens) m.click = appURL();
+      await ntfy(m); await new Promise(r => setTimeout(r, 150));
+    }
+    S.scheduled.push(k);
+  }
+  S.scheduled = S.scheduled.filter(k => k >= addDays(todayKey(), -1)); saveS();
+}
+
+/* ---------- export ---------- */
+function download(name, text, type){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+}
+
+/* ---------- binding ---------- */
+function bind(){
+  document.querySelectorAll('[data-log]').forEach(b => b.onclick = () => openSheet(Number(b.dataset.log)));
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => document.querySelector(`nav [data-v="${b.dataset.go}"]`).click());
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const d = dayObj(day), sl = slotsFor(day);
+    if (b.dataset.add === 'before') d.wake = Math.max(0, (sl[0] ?? hourOf(S.wake)) - 1);
+    else d.end = Math.min(23, (sl.at(-1) ?? hourOf(S.wake)) + 1);
+    saveL(); render();
+  });
+  const refl = $('#refl'); if (refl) refl.oninput = () => { dayObj(day).r = refl.value; saveL() };
+  const sh = $('#share'); if (sh) sh.onclick = async () => {
+    const text = summaryText();
+    if (navigator.share) { try { await navigator.share({ text }) } catch {} }
+    else { await navigator.clipboard.writeText(text); toast('Copied — paste it to your partner') }
+  };
+  if (view !== 'set') return;
+  $('#sName').onchange = e => { S.name = e.target.value.trim(); saveS(); renderHeader() };
+  $('#sWake').onchange = e => { S.wake = e.target.value || '08:00'; saveS(); render() };
+  $('#sSleep').onchange = e => { S.sleep = e.target.value || '23:00'; saveS(); render() };
+  $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(S.topic); toast('Topic copied') } catch { $('#sTopic').select() } };
+  $('#test').onclick = async () => { try { await ntfy({ title: 'Hourly test ✓', message: 'Reminders reach this phone. You are set!' }); toast('Sent — check the ntfy app') } catch { toast('Could not reach ntfy — are you online?') } };
+  $('#rem').onclick = async () => {
+    if (S.remind) { if (confirm('Stop topping up reminders? (Pings already scheduled for the next day or two will still arrive.)')) { S.remind = false; S.scheduled = []; saveS(); render() } return }
+    S.remind = true; saveS(); toast('Scheduling…');
+    try { await topUpReminders(); toast('Reminders scheduled ✓') } catch { S.remind = false; saveS(); toast('Could not reach ntfy — try again online') }
+    render();
+  };
+  $('#tap').onchange = e => { S.tapOpens = e.target.checked; saveS() };
+  document.querySelectorAll('[data-ci]').forEach(inp => inp.onchange = () => {
+    const c = S.cats[inp.dataset.ci], k = inp.dataset.k;
+    if (k === 'on') c.off = !inp.checked || undefined; else c[k] = inp.value.trim() || c[k];
+    saveS();
+  });
+  $('#addCat').onclick = () => { S.cats.push({ id: 'c' + Date.now().toString(36), label: 'New category', emoji: '⭐', color: '#5c7cfa' }); saveS(); render() };
+  $('#exp').onclick = () => download(`hourly-backup-${todayKey()}.json`, JSON.stringify({ app:'hourly', v:1, settings:S, logs:L }, null, 1), 'application/json');
+  $('#csv').onclick = () => {
+    const rows = [['date','hour','category','note','well_spent']];
+    for (const k of Object.keys(L).sort()) for (const h of Object.keys(L[k].s).map(Number).sort((a,b)=>a-b)) { const s = L[k].s[h]; rows.push([k, `${pad(h)}:00`, cat(s.c).label, s.n || '', s.f === 1 ? 'yes' : s.f === 0 ? 'okay' : s.f === -1 ? 'wasted' : '']) }
+    download(`hourly-${todayKey()}.csv`, rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'), 'text/csv');
+  };
+  $('#imp').onclick = () => $('#impf').click();
+  $('#impf').onchange = async e => {
+    try { const j = JSON.parse(await e.target.files[0].text()); if (j.app !== 'hourly') throw 0;
+      if (!confirm('Replace the data on this phone with this backup?')) return;
+      S = j.settings; L = j.logs; saveS(); saveL(); render(); toast('Restored ✓') } catch { toast('That is not an Hourly backup file') }
+  };
+}
+
+/* ---------- start ---------- */
+let lastToday = todayKey();
+function refresh(){ const t = todayKey(); if (t !== lastToday) { if (day === lastToday) day = t; lastToday = t } if (!edit) render(); topUpReminders().catch(() => {}) }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });
+setInterval(() => { if (!document.hidden && !edit && view === 'today') render() }, 60000);
+render();
+topUpReminders().catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
