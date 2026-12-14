@@ -26,7 +26,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 6p
 .hd small{display:block;font-size:13px;color:var(--mute);font-weight:400}
 .ib{border:1px solid var(--line);background:var(--card);border-radius:10px;width:38px;height:38px;font-size:18px}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;margin-top:8px}
-.seg button{flex:1;border:0;background:none;padding:6px;border-radius:8px;font-size:14px;color:var(--mute)}
+.seg{overflow-x:auto}.seg button{flex:1 0 auto;white-space:nowrap;border:0;background:none;padding:6px;border-radius:8px;font-size:14px;color:var(--mute)}
 .seg button.on{background:var(--acc);color:#fff}
 main{padding:0 16px 16px;max-width:560px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
@@ -111,7 +111,7 @@ h3{font-size:15px;margin:0 0 8px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = '2.1';
+const VERSION = '2.2';
 // Shared space (Supabase). Empty = this phone only.
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
@@ -190,13 +190,31 @@ if (!S) {
 
 let view = 'log', day = todayKey(), who = 'me';
 const mine = e => e.person === S.me;
-const live = () => Object.values(E).filter(e => !e.del);
-const byWho = (e, w) => w === 'both' || (w === 'me' ? mine(e) : !mine(e));
-const entriesFor = (k, w) => live().filter(e => e.day === k && byWho(e, w)).sort((a, b) => (a.s ?? 1e4) - (b.s ?? 1e4) || a.u - b.u);
-function partnerName(){
-  const p = live().filter(e => !mine(e)).sort((a, b) => b.u - a.u)[0];
-  return p?.pname || 'Partner';
+// Group bookkeeping rides along as special rows on this date (never shown as entries):
+// one "member" row per person (id = their person id) and one "group" row holding the group name.
+const META = '1970-01-01';
+const live = () => Object.values(E).filter(e => !e.del && e.day !== META);
+const byWho = (e, w) => w === 'all' || (w === 'me' ? mine(e) : e.person === w);
+const PEOPLE_COLORS = ['#d6336c','#0ca678','#f08c00','#7048e8','#1098ad','#e8590c','#5c940d'];
+function members(){
+  const m = {};
+  for (const e of Object.values(E)) if (e.person !== 'group' && !(e.day === META && e.del)) {
+    const cur = m[e.person]; if (!cur || e.u > cur.u) m[e.person] = { id: e.person, name: e.pname || 'Someone', u: e.u };
+  }
+  if (S.couple || m[S.me]) m[S.me] = { id: S.me, name: S.name || 'Me', u: Date.now() };
+  const others = Object.values(m).filter(x => x.id !== S.me).sort((a, b) => a.id.localeCompare(b.id));
+  others.forEach((x, i) => x.color = PEOPLE_COLORS[i % PEOPLE_COLORS.length]);
+  return [{ ...m[S.me] || { id: S.me, name: S.name || 'Me' }, color: 'var(--acc)' }, ...others];
 }
+const person = id => members().find(x => x.id === id) || { id, name: 'Someone', color: 'var(--pt)' };
+const groupRow = () => Object.values(E).find(e => e.person === 'group' && !e.del);
+const groupName = () => groupRow()?.text || '';
+function setGroupName(n){
+  const g = groupRow(), id = g?.id || uuid();
+  E[id] = { id, person: 'group', pname: '', day: META, s: null, e: null, text: n, tags: [], del: false, u: Date.now(), dirty: 1 }; saveE();
+}
+function touchMember(){ E[S.me] = { id: S.me, person: S.me, pname: S.name, day: META, s: null, e: null, text: 'member', tags: [], del: false, u: Date.now(), dirty: 1 }; saveE() }
+const entriesFor = (k, w) => live().filter(e => e.day === k && byWho(e, w)).sort((a, b) => (a.s ?? 1e4) - (b.s ?? 1e4) || a.u - b.u);
 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400) }
 
@@ -211,10 +229,12 @@ function renderHeader(){
   const seg = $('#seg');
   if (S.couple && view !== 'set') {
     seg.classList.remove('hide');
-    seg.innerHTML = [['me', S.name || 'Me'], ['both', 'Both'], ['partner', partnerName()]].map(([v, l]) => `<button data-who="${v}" class="${who === v ? 'on' : ''}">${esc(l)}</button>`).join('');
+    const ms = members();
+    if (who !== 'me' && who !== 'all' && !ms.some(x => x.id === who)) who = 'me';
+    seg.innerHTML = [['me', 'Me'], ['all', 'Everyone'], ...ms.slice(1).map(x => [x.id, x.name])].map(([v, l]) => `<button data-who="${v}" class="${who === v ? 'on' : ''}">${esc(l)}</button>`).join('');
     $$('[data-who]', seg).forEach(b => b.onclick = () => { who = b.dataset.who; render() });
   } else seg.classList.add('hide');
-  $('#fab').classList.toggle('hide', view !== 'log' || who === 'partner');
+  $('#fab').classList.toggle('hide', view !== 'log' || (who !== 'me' && who !== 'all'));
 }
 $('#prev').onclick = () => { day = addDays(day, -1); render() };
 $('#next').onclick = () => { if (day < todayKey()) { day = addDays(day, 1); render() } };
@@ -242,23 +262,24 @@ function viewLog(){
   const list = entriesFor(day, who);
   let h = '';
   if (!S.name) h += `<div class="card"><h3>👋 Welcome to Hourly</h3><p class="mute">Jot down what you've been doing, as loosely as you like: "1:10–1:50 GS1 notes", "TV for a bit". At night, see where the day went. Start by adding your name in <b>Settings</b>.</p><button class="btn small" data-go="set">Open settings</button></div>`;
-  if (who !== 'partner' && day <= tk) {
+  if ((who === 'me' || who === 'all') && day <= tk) {
     h += isToday
       ? `<button class="prompt" data-new>What have you been up to since ${fmt(defaultStart(day))}?<span>Tap to log · tags optional · paste WhatsApp lines too</span></button>`
       : (!list.length ? `<button class="prompt" data-new>Add something you did this day<span>Or paste lines like "1:10-1:50 GS1 notes"</span></button>` : '');
   }
-  if (!list.length) h += `<p class="mute" style="text-align:center;margin-top:24px">${who === 'partner' ? `Nothing from ${esc(partnerName())} for this day yet.` : 'Nothing logged yet.'}</p>`;
+  if (!list.length) h += `<p class="mute" style="text-align:center;margin-top:24px">${who !== 'me' && who !== 'all' ? `Nothing from ${esc(person(who).name)} for this day yet.` : 'Nothing logged yet.'}</p>`;
   let lastEnd = null;
   for (const e of list) {
     if (who === 'me' && lastEnd != null && e.s != null && e.s - lastEnd >= 20)
       h += `<button class="gap" data-new data-s="${lastEnd}" data-e="${e.s}">· ${dur(e.s - lastEnd)} not logged — tap to fill ·</button>`;
     if (e.e != null || e.s != null) lastEnd = Math.max(lastEnd ?? 0, e.e ?? e.s);
-    const color = who === 'both' ? (mine(e) ? 'var(--acc)' : 'var(--pt)') : (e.tags[0] ? tagColor(e.tags[0]) : 'var(--line)');
+    const pc = person(e.person).color;
+    const color = who === 'all' ? pc : (e.tags[0] ? tagColor(e.tags[0]) : 'var(--line)');
     const len = e.s != null && e.e != null && e.e > e.s ? `<br>${dur(e.e - e.s)}` : '';
     h += `<button class="ent ${mine(e) ? '' : 'ro'}" ${mine(e) ? `data-id="${e.id}"` : ''}><div class="bar" style="background:${color}"></div>
       <div class="t">${e.s != null ? fmt(e.s) + (e.e != null ? '–<br>' + fmt(e.e) : '') : '—'}<span style="opacity:.75">${len}</span></div>
       <div class="b"><div class="x">${e.text ? esc(e.text) : '<i>(no note)</i>'}</div>${e.tags.length ? `<div class="chips">${e.tags.map(chip).join('')}</div>` : ''}
-      ${who === 'both' ? `<div class="who" style="color:${mine(e) ? 'var(--acc)' : 'var(--pt)'}">${esc(mine(e) ? (S.name || 'Me') : e.pname || 'Partner')}</div>` : ''}</div></button>`;
+      ${who === 'all' ? `<div class="who" style="color:${pc}">${esc(mine(e) ? (S.name || 'Me') : person(e.person).name)}</div>` : ''}</div></button>`;
   }
   if (who === 'me' && isToday && lastEnd != null && nm - lastEnd >= 20)
     h += `<button class="gap" data-new>· since ${fmt(lastEnd)} — ${dur(nm - lastEnd)} so far ·</button>`;
@@ -431,11 +452,11 @@ function personSummary(w, label, color){
   return h + '</div>';
 }
 function viewSummary(){
-  let h = who === 'both'
-    ? personSummary('me', S.name || 'Me', 'var(--acc)') + personSummary('partner', partnerName(), 'var(--pt)')
-    : personSummary(who, who === 'partner' ? partnerName() : '', 'var(--pt)');
+  let h = who === 'all'
+    ? members().map((m, i) => personSummary(i === 0 ? 'me' : m.id, i === 0 ? (S.name || 'Me') : m.name, m.color)).join('')
+    : personSummary(who, who === 'me' ? '' : person(who).name, person(who).color);
   h += `<p class="mute">Times add up per tag, so an entry with two tags counts toward both.</p>`;
-  if (who !== 'partner') h += `<div class="row"><button class="btn ghost" id="share">Share my day as text</button></div>`;
+  if (who === 'me' || who === 'all') h += `<div class="row"><button class="btn ghost" id="share">Share my day as text</button></div>`;
   return h;
 }
 function summaryText(){
@@ -454,21 +475,24 @@ function viewSettings(){
   const share = !SUPA_URL
     ? `<p class="mute" style="margin-top:0">Shared logging is being set up and will switch on here soon.</p>`
     : S.couple
-    ? `<p class="mute" style="margin-top:0">You're linked ✓ Your partner's entries show under <b>Both</b> and their name at the top. Same code on both phones:</p>
+    ? `<label class="f" style="margin-top:0">Group name</label><input type="text" id="gName" value="${esc(groupName())}" placeholder="e.g. Family">
+       <label class="f">Members</label>
+       <div>${members().map(m => `<div class="tagrow"><span style="flex:none;width:12px;height:12px;border-radius:6px;background:${m.color}"></span><span>${esc(m.id === S.me ? (S.name || 'Me') + ' (you)' : m.name)}</span></div>`).join('')}</div>
+       <p class="mute">Anyone who joins with this code is added to the group:</p>
        <div class="code">${esc(S.couple)}</div>
-       <div class="row"><button class="btn ghost small" id="cpCode">Send code</button><button class="btn ghost small" id="syncNow">Sync now</button></div>
+       <div class="row"><button class="btn ghost small" id="cpCode">Invite someone</button><button class="btn ghost small" id="syncNow">Sync now</button></div>
        <p class="mute">${S.lastSync ? 'Last synced ' + new Date(S.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Not synced yet'}</p>
        <button class="btn danger small" id="leave">Unlink this phone</button>`
-    : `<p class="mute" style="margin-top:0">See each other's day. One of you creates a code, the other enters it.</p>
-       <div class="row"><button class="btn small" id="mkCode">Create our shared code</button></div>
-       <div class="row"><input type="text" id="joinCode" placeholder="…or enter the code you were sent" autocapitalize="off" autocomplete="off"><button class="btn ghost small" id="join" style="flex:none">Join</button></div>`;
+    : `<p class="mute" style="margin-top:0">See each other's day. One person creates a group and shares its code; everyone who enters the code joins it.</p>
+       <div class="row"><input type="text" id="newG" placeholder="Group name, e.g. Family"><button class="btn small" id="mkCode" style="flex:none">Create group</button></div>
+       <div class="row"><input type="text" id="joinCode" placeholder="…or enter a code you were sent" autocapitalize="off" autocomplete="off"><button class="btn ghost small" id="join" style="flex:none">Join</button></div>`;
   return `
   <div class="card"><h3>You</h3>
     <label class="f">Your name</label><input type="text" id="sName" value="${esc(S.name)}" placeholder="e.g. Rashmi">
     <div class="row"><div><label class="f">Usually wake at</label><input type="time" id="sWake" value="${S.wake}"></div>
     <div><label class="f">Usually sleep at</label><input type="time" id="sSleep" value="${S.sleep}"></div></div>
   </div>
-  <div class="card"><h3>👫 Share with your partner</h3>${share}</div>
+  <div class="card"><h3>👨‍👩‍👦 Your group</h3>${share}</div>
   <div class="card"><h3>⏰ Hourly check-ins</h3>
     <p class="mute" style="margin-top:0">Uses the free <b>ntfy</b> app. Install it, tap <b>+</b>, and subscribe to your personal topic:</p>
     <div class="row"><input type="text" readonly value="${S.topic}" id="sTopic"><button class="btn ghost small" id="cpy" style="flex:none">Copy</button></div>
@@ -561,11 +585,12 @@ function bind(){
     for (const x of Object.values(E)) if (mine(x)) Object.assign(x, { pname: S.name, u: Date.now(), dirty: 1 }); saveE(); renderHeader(); trySync() };
   $('#sWake').onchange = e => { S.wake = e.target.value || '08:00'; saveS() };
   $('#sSleep').onchange = e => { S.sleep = e.target.value || '23:00'; saveS() };
-  const linked = () => { for (const x of Object.values(E)) if (mine(x)) x.dirty = 1; S.lastSync = null; saveS(); saveE(); toast('Linking…');
+  const linked = () => { touchMember(); for (const x of Object.values(E)) if (mine(x)) x.dirty = 1; S.lastSync = null; saveS(); saveE(); toast('Linking…');
     sync().then(() => { toast('Linked ✓'); render() }).catch(() => toast('Could not reach the shared space, will retry')) };
   if ($('#mkCode')) $('#mkCode').onclick = () => {
     if (!S.name) return toast('Add your name first');
-    S.couple = 'hly-' + rnd(6) + '-' + rnd(6) + '-' + rnd(6); linked(); render();
+    const gn = $('#newG').value.trim();
+    S.couple = 'hly-' + rnd(6) + '-' + rnd(6) + '-' + rnd(6); if (gn) setGroupName(gn); linked(); render();
   };
   if ($('#join')) $('#join').onclick = () => {
     const c = $('#joinCode').value.trim().toLowerCase();
@@ -574,12 +599,13 @@ function bind(){
     S.couple = c; linked(); render();
   };
   if ($('#cpCode')) $('#cpCode').onclick = async () => {
-    const text = `Join me on Hourly 🕐\n${appURL()}\nSettings → Share with your partner → enter:\n${S.couple}`;
+    const text = `Join ${groupName() ? 'our group "' + groupName() + '"' : 'me'} on Hourly 🕐\n1. Open ${appURL()} and add it to your home screen\n2. Settings → Your group → enter this code → Join:\n${S.couple}`;
     if (navigator.share) { try { await navigator.share({ text }) } catch {} } else { await navigator.clipboard.writeText(S.couple); toast('Code copied') }
   };
+  if ($('#gName')) $('#gName').onchange = e => { setGroupName(e.target.value.trim()); trySync(); toast('Group name saved') };
   if ($('#syncNow')) $('#syncNow').onclick = () => sync().then(() => { toast('Synced ✓'); render() }).catch(() => toast('Could not sync — are you online?'));
   if ($('#leave')) $('#leave').onclick = () => {
-    if (!confirm('Unlink this phone? Your own entries stay here; your partner\'s disappear from this phone.')) return;
+    if (!confirm('Unlink this phone? Your own entries stay here; the others\' disappear from this phone.')) return;
     for (const [id, x] of Object.entries(E)) if (!mine(x)) delete E[id];
     S.couple = ''; S.lastSync = null; who = 'me'; saveS(); saveE(); render();
   };
@@ -614,6 +640,7 @@ let lastToday = todayKey();
 function refresh(){ const t = todayKey(); if (t !== lastToday) { if (day === lastToday) day = t; lastToday = t } if (!edit) render(); topUpReminders().catch(() => {}); trySync() }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });
 setInterval(() => { if (!document.hidden) { trySync(); if (!edit && view === 'log') render() } }, 60000);
+if (S.couple && !E[S.me]) touchMember();
 render();
 topUpReminders().catch(() => {});
 trySync();
