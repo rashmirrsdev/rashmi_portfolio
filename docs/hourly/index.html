@@ -14,83 +14,96 @@
 <link rel="icon" href="icon-192.png">
 <title>Hourly</title>
 <style>
-:root{--bg:#f6f3ee;--card:#fff;--ink:#1f1d1a;--mute:#7a746c;--line:#e6e0d6;--acc:#3b5bdb;--warn:#c2410c;--ok:#2f9e44}
-@media (prefers-color-scheme:dark){:root{--bg:#17161a;--card:#222126;--ink:#eeeae4;--mute:#9a948c;--line:#34323a;--acc:#748ffc;--warn:#fb923c;--ok:#69db7c}}
+:root{--bg:#f6f3ee;--card:#fff;--ink:#1f1d1a;--mute:#7a746c;--line:#e6e0d6;--acc:#3b5bdb;--pt:#d6336c;--warn:#c2410c}
+@media (prefers-color-scheme:dark){:root{--bg:#17161a;--card:#222126;--ink:#eeeae4;--mute:#9a948c;--line:#34323a;--acc:#748ffc;--pt:#f06595;--warn:#fb923c}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 8px;display:flex;align-items:center;gap:8px}
-header h1{font-size:20px;margin:0;flex:1}
-header small{display:block;font-size:13px;color:var(--mute);font-weight:400}
-.ib{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:38px;height:38px;font-size:18px}
+body{padding:env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))}
+button{font-family:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 6px;max-width:560px;margin:0 auto}
+.hd{display:flex;align-items:center;gap:8px}
+.hd h1{font-size:20px;margin:0;flex:1}
+.hd small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.ib{border:1px solid var(--line);background:var(--card);border-radius:10px;width:38px;height:38px;font-size:18px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;margin-top:8px}
+.seg button{flex:1;border:0;background:none;padding:6px;border-radius:8px;font-size:14px;color:var(--mute)}
+.seg button.on{background:var(--acc);color:#fff}
 main{padding:0 16px 16px;max-width:560px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
-.banner{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:10px 12px;margin:8px 0}
-.banner.done{border-left-color:var(--ok)}
-.banner span{flex:1;font-size:15px}
-.btn{border:0;background:var(--acc);color:#fff;border-radius:10px;padding:10px 14px;font:600 15px inherit;font-family:inherit}
+.prompt{display:block;width:100%;text-align:left;background:var(--card);border:1px dashed var(--acc);border-radius:14px;padding:14px;margin:10px 0;font-size:16px}
+.prompt span{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.btn{border:0;background:var(--acc);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600;font-size:15px}
 .btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}
 .btn.small{padding:7px 10px;font-size:14px}
 .btn.danger{background:transparent;color:var(--warn);border:1px solid var(--line)}
-.slot{display:flex;gap:12px;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:10px 12px;width:100%;text-align:left;color:inherit;font:inherit}
-.slot .t{width:78px;flex:none;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;padding-top:2px}
-.slot .b{flex:1;min-width:0}
-.slot .c{font-weight:600}
-.slot .n{font-size:14px;color:var(--mute);margin-top:2px;overflow-wrap:anywhere}
-.slot.empty{border-style:dashed;background:transparent}
-.slot.empty .c{color:var(--warn);font-weight:500}
-.slot.now .c{color:var(--mute)}
-.slot .bar{width:5px;border-radius:3px;flex:none}
-.add{display:block;width:100%;background:none;border:0;color:var(--mute);font:14px inherit;font-family:inherit;padding:8px}
+.ent{display:flex;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:10px 12px;font-size:16px}
+.ent .bar{width:4px;border-radius:2px;flex:none}
+.ent .t{width:62px;flex:none;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;line-height:1.35}
+.ent .b{flex:1;min-width:0}
+.ent .x{overflow-wrap:anywhere;white-space:pre-wrap}
+.ent .x i{color:var(--mute)}
+.ent .who{font-size:12px;font-weight:600;margin-top:4px}
+.ent.ro{cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.chip{font-size:12px;padding:2px 8px;border-radius:20px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.gap{display:block;width:100%;background:none;border:0;color:var(--mute);font-size:13px;padding:2px 0;text-align:center}
+.fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:28px;border:0;background:var(--acc);color:#fff;font-size:30px;box-shadow:0 4px 14px #0003;z-index:6}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
-nav button{flex:1;background:none;border:0;padding:10px 0 12px;font:500 12px inherit;font-family:inherit;color:var(--mute)}
+nav button{flex:1;background:none;border:0;padding:9px 0 11px;font-size:12px;font-weight:500;color:var(--mute)}
 nav button b{display:block;font-size:20px;font-weight:400}
 nav button.on{color:var(--acc)}
 .sheet-bg{position:fixed;inset:0;background:#0006;z-index:10;display:none}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;transform:translateY(105%);transition:transform .2s;max-width:560px;margin:0 auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));max-height:94vh;overflow:auto;transform:translateY(105%);transition:transform .2s;max-width:560px;margin:0 auto}
 .open .sheet-bg{display:block}.open .sheet{transform:none}
-.sheet h2{margin:0 0 2px;font-size:18px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
-.cat{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 4px;text-align:center;font:13px/1.2 inherit;font-family:inherit;color:var(--ink);min-height:64px}
-.cat i{display:block;font-style:normal;font-size:22px;margin-bottom:3px}
-.cat.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
-textarea,input[type=text],input[type=time]{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px;font:16px inherit;font-family:inherit}
-textarea{min-height:56px;resize:vertical}
+.sheet h2{margin:0 0 8px;font-size:18px}
+textarea,input[type=text],input[type=time]{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px;font-size:16px;font-family:inherit}
+textarea{min-height:84px;resize:vertical}
 .row{display:flex;gap:8px;align-items:center;margin-top:10px}
 .row>*{flex:1}
-.focus{display:flex;gap:8px;margin-top:10px}
-.focus button{flex:1;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 2px;font:13px inherit;font-family:inherit}
-.focus button.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.times{display:flex;gap:8px;align-items:end}
+.times label{flex:1;font-size:12px;color:var(--mute)}
+.times .now{flex:none}
+.hint{font-size:13px;color:var(--acc);min-height:18px;margin-top:6px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pick button{border:1.5px solid var(--line);background:var(--card);border-radius:20px;padding:6px 11px;font-size:14px}
+.pick button.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--card));font-weight:600}
 label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
-.strip{display:flex;height:28px;border-radius:8px;overflow:hidden;gap:2px}
-.strip div{flex:1;background:var(--line)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.stats b{display:block;font-size:22px}
-.stats span{font-size:12px;color:var(--mute)}
-.cb{margin:10px 0}
-.cb .l{display:flex;justify-content:space-between;font-size:14px}
-.cb .l span{color:var(--mute);font-variant-numeric:tabular-nums}
-.cb .track{height:10px;background:var(--line);border-radius:5px;margin-top:4px;overflow:hidden}
-.cb .track div{height:100%;border-radius:5px}
 h3{font-size:15px;margin:0 0 8px}
 .mute{color:var(--mute);font-size:14px}
-.catrow{display:flex;gap:8px;align-items:center;margin:6px 0}
-.catrow input.e{width:54px;flex:none;text-align:center}
-.catrow input[type=color]{width:40px;height:40px;border:0;background:none;padding:0;flex:none}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.strip{position:relative;height:26px;border-radius:7px;background:var(--line);overflow:hidden}
+.strip div{position:absolute;top:0;bottom:0;border-right:1px solid var(--card)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:3px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:12px 0 4px}
+.stats b{display:block;font-size:20px}
+.stats span{font-size:12px;color:var(--mute)}
+.cb{margin:10px 0}
+.cb .l{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.cb .l span{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cb .track{height:8px;background:var(--line);border-radius:4px;margin-top:4px;overflow:hidden}
+.cb .track div{height:100%;border-radius:4px}
+.tagrow{display:flex;gap:8px;align-items:center;margin:6px 0}
+.tagrow span{flex:1}
+.tagrow input[type=color]{width:34px;height:34px;border:0;background:none;padding:0}
+.tagrow button{border:0;background:none;color:var(--mute);font-size:18px}
+.code{font:600 18px ui-monospace,Menlo,monospace;letter-spacing:1px;background:var(--bg);border-radius:8px;padding:10px;text-align:center;user-select:all;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
 .hide{display:none!important}
 </style>
 </head>
 <body>
 <header>
-  <button class="ib" id="prev" aria-label="Previous day">‹</button>
-  <h1 id="title">Today<small id="sub"></small></h1>
-  <button class="ib" id="next" aria-label="Next day">›</button>
+  <div class="hd">
+    <button class="ib" id="prev" aria-label="Previous day">‹</button>
+    <h1 id="title">Today<small id="sub"></small></h1>
+    <button class="ib" id="next" aria-label="Next day">›</button>
+  </div>
+  <div class="seg hide" id="seg"></div>
 </header>
 <main id="main"></main>
+<button class="fab" id="fab" aria-label="Add entry">＋</button>
 <nav>
-  <button data-v="today" class="on"><b>⏱</b>Log</button>
+  <button data-v="log" class="on"><b>📝</b>Log</button>
   <button data-v="sum"><b>📊</b>Summary</button>
   <button data-v="set"><b>⚙︎</b>Settings</button>
 </nav>
@@ -98,8 +111,14 @@ h3{font-size:15px;margin:0 0 8px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = '1.0';
+const VERSION = '2.0';
+// Shared space (Supabase). Empty = this phone only.
+const SUPA_URL = '';
+const SUPA_KEY = '';
+
+/* ---------- basics ---------- */
 const $ = s => document.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
   get(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d } catch { return d } },
@@ -109,237 +128,415 @@ const pad = n => String(n).padStart(2,'0');
 const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const dateOf = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d) };
 const addDays = (k, n) => { const d = dateOf(k); d.setDate(d.getDate()+n); return keyOf(d) };
-const todayKey = () => keyOf(new Date());
-const hLabel = h => { h = ((h % 24) + 24) % 24; const ap = h < 12 ? 'am' : 'pm'; return (h % 12 || 12) + ap };
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const rnd = (n = 8) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === 'x' ? r : (r&3|8)).toString(16) });
 
-const DEFAULT_CATS = [
-  ['deep','Focused work','🎯','#3b5bdb'], ['work','Meetings / admin','💼','#748ffc'],
-  ['study','Study / learning','📚','#7048e8'], ['health','Exercise / walk','🏃','#2f9e44'],
-  ['self','Getting ready','🪥','#66a80f'], ['meals','Meals / cooking','🍲','#f08c00'],
-  ['chores','Chores / errands','🧺','#a9883f'], ['family','Family / together','❤️','#e64980'],
-  ['social','Friends / calls','💬','#f783ac'], ['fun','TV / hobbies','🎬','#15aabf'],
-  ['screen','Phone / scrolling','📱','#e03131'], ['travel','Commute / travel','🚗','#5c636a'],
-  ['rest','Rest / nap','😴','#adb5bd'], ['other','Other','✳️','#ced4da']
-].map(([id,label,emoji,color]) => ({id,label,emoji,color}));
+/* A "day" runs 4am → 4am, so a late night (11:30pm–2:15am) stays in one day.
+   Times are minutes from that day's midnight: 1:10am of the same night = 25*60+10. */
+const DAY_START = 240, DAY_END = 1680;
+function nowInfo(){ const d = new Date(); let m = d.getHours()*60 + d.getMinutes(), k = keyOf(d); if (m < DAY_START) { m += 1440; k = addDays(k, -1) } return { k, m } }
+const todayKey = () => nowInfo().k;
+function fmt(m){ if (m == null) return ''; const h = Math.floor(m/60) % 24, mm = m % 60; return (h % 12 || 12) + (mm ? ':' + pad(mm) : '') + (h < 12 ? 'am' : 'pm') }
+const toInput = m => `${pad(Math.floor(m/60) % 24)}:${pad(m % 60)}`;
+const fromInput = v => { if (!v) return null; const [h, mm] = v.split(':').map(Number); let m = h*60 + mm; if (m < DAY_START) m += 1440; return m };
+const dur = m => !m ? '' : m < 60 ? m + 'm' : Math.floor(m/60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
+const hm = t => { const [h, m] = t.split(':').map(Number); return h*60 + m };
 
-const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
-let S = store.get('hourly.settings', null) || {
-  name: '', wake: '08:00', sleep: '23:00', cats: DEFAULT_CATS,
-  topic: 'hourly-' + rnd(), remind: false, scheduled: [], tapOpens: !isIOS
-};
-let L = store.get('hourly.logs', {});
-const saveS = () => store.set('hourly.settings', S);
-const saveL = () => store.set('hourly.logs', L);
-
-let view = 'today', day = todayKey();
-const dayObj = k => (L[k] ||= { s: {} });
-const cat = id => S.cats.find(c => c.id === id) || { id, label: id, emoji: '•', color: '#999' };
-const hourOf = t => parseInt(t, 10);
-const sleepHour = () => { const h = hourOf(S.sleep); return h <= 4 ? 24 : h }; // past-midnight bedtimes cap at midnight
-
-function slotsFor(k){
-  const d = L[k] || { s: {} };
-  const logged = Object.keys(d.s).map(Number);
-  let start = d.wake ?? hourOf(S.wake);
-  let end = d.end ?? (sleepHour() - 1);
-  if (k === todayKey()) end = Math.min(end, new Date().getHours());
-  if (k > todayKey()) return [];
-  const hs = new Set(logged);
-  for (let h = start; h <= end; h++) hs.add(h);
-  return [...hs].filter(h => h >= 0 && h <= 23).sort((a,b) => a-b);
+/* ---------- tags ---------- */
+const PALETTE = ['#3b5bdb','#7048e8','#2f9e44','#f08c00','#a9883f','#e64980','#15aabf','#e03131','#5c636a','#66a80f','#f783ac','#1098ad','#ae3ec9','#d9480f'];
+const DEFAULT_TAGS = [
+  ['Office work','#3b5bdb','office work meeting meetings checking email emails'],
+  ['Study','#7048e8','study studied studying notes gs gs1 gs2 gs3 gs4 upsc revision reading read lecture class quant'],
+  ['Exercise','#2f9e44','exercise gym walk walked run yoga workout'],
+  ['Meals','#f08c00','meal meals lunch dinner breakfast ate eating cooking cooked snack tea chai'],
+  ['Chores','#a9883f','chores cleaning laundry groceries errands dishes'],
+  ['Family time','#e64980','family together parents mumma papa mom dad'],
+  ['Friends','#f783ac','friend friends'],
+  ['TV','#15aabf','tv movie series netflix episode'],
+  ['Phone','#e03131','phone scrolling instagram insta youtube reels whatsapp'],
+  ['Commute','#5c636a','commute drive driving travel cab metro'],
+  ['Getting ready','#66a80f','bath shower ready'],
+  ['Rest','#adb5bd','nap rest slept sleep']
+].map(([n, c, k]) => ({ n, c, k: k.split(' ') }));
+const hashColor = s => PALETTE[[...s].reduce((a, ch) => (a*31 + ch.charCodeAt(0)) >>> 0, 7) % PALETTE.length];
+const tagColor = n => (S.tags.find(t => t.n.toLowerCase() === n.toLowerCase()) || {}).c || hashColor(n.toLowerCase());
+const chip = n => `<span class="chip" style="--c:${tagColor(n)}">${esc(n)}</span>`;
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function autoTags(text){
+  const t = ' ' + text.toLowerCase() + ' ';
+  return S.tags.filter(tag => [tag.n.toLowerCase(), ...(tag.k || [])].some(w => w && new RegExp('(^|[^a-z0-9])' + reEsc(w) + '([^a-z0-9]|$)').test(t))).map(t => t.n);
 }
-const unlogged = k => {
-  const now = new Date().getHours(), t = k === todayKey();
-  return slotsFor(k).filter(h => !(L[k]?.s[h]) && !(t && h === now));
-};
 
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200) }
+/* ---------- state ---------- */
+let S = store.get('hourly2.settings', null);
+let E = store.get('hourly2.entries', {});
+const saveS = () => store.set('hourly2.settings', S);
+const saveE = () => store.set('hourly2.entries', E);
+if (!S) {
+  S = { v: 2, me: uuid(), name: '', wake: '08:00', sleep: '23:00', topic: 'hourly-' + rnd(), remind: false, scheduled: [], tapOpens: !isIOS, tags: DEFAULT_TAGS, couple: '', lastSync: null };
+  // carry over anything logged in version 1 (one-hour boxes)
+  const o = store.get('hourly.settings', null), L = store.get('hourly.logs', {});
+  if (o) { for (const f of ['name','wake','sleep','topic','remind','tapOpens']) if (o[f] != null) S[f] = o[f]; S.scheduled = o.scheduled || [] }
+  const MAP = { deep:'Office work', work:'Office work', study:'Study', health:'Exercise', self:'Getting ready', meals:'Meals', chores:'Chores', family:'Family time', social:'Friends', fun:'TV', screen:'Phone', travel:'Commute', rest:'Rest' };
+  for (const [k, d] of Object.entries(L)) for (const [h, s] of Object.entries(d.s || {})) {
+    const custom = (o?.cats || []).find(c => c.id === s.c && !MAP[s.c]);
+    const tag = MAP[s.c] || (custom && custom.label);
+    const id = uuid();
+    E[id] = { id, person: S.me, pname: S.name, day: k, s: +h*60, e: +h*60 + 60, text: s.n || '', tags: tag ? [tag] : [], u: Date.now(), dirty: 1 };
+  }
+  saveS(); saveE();
+}
 
-/* ---------- header / nav ---------- */
+let view = 'log', day = todayKey(), who = 'me';
+const mine = e => e.person === S.me;
+const live = () => Object.values(E).filter(e => !e.del);
+const byWho = (e, w) => w === 'both' || (w === 'me' ? mine(e) : !mine(e));
+const entriesFor = (k, w) => live().filter(e => e.day === k && byWho(e, w)).sort((a, b) => (a.s ?? 1e4) - (b.s ?? 1e4) || a.u - b.u);
+function partnerName(){
+  const p = live().filter(e => !mine(e)).sort((a, b) => b.u - a.u)[0];
+  return p?.pname || 'Partner';
+}
+
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400) }
+
+/* ---------- header ---------- */
 function renderHeader(){
-  const t = todayKey();
-  const d = dateOf(day);
-  const nice = d.toLocaleDateString(undefined, { weekday:'long', day:'numeric', month:'short' });
-  $('#title').firstChild.textContent = day === t ? 'Today' : day === addDays(t,-1) ? 'Yesterday' : d.toLocaleDateString(undefined,{weekday:'long'});
-  $('#sub').textContent = nice + (S.name ? ' · ' + S.name : '');
-  if (view === 'set') { $('#title').firstChild.textContent = 'Settings'; $('#sub').textContent = S.name || '' }
-  $('#next').style.visibility = day >= t ? 'hidden' : 'visible';
+  const t = todayKey(), d = dateOf(day);
+  const title = view === 'set' ? 'Settings' : day === t ? 'Today' : day === addDays(t, -1) ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long' });
+  $('#title').firstChild.textContent = title;
+  $('#sub').textContent = view === 'set' ? (S.name || '') : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + (S.name ? ' · ' + S.name : '');
   $('#prev').style.visibility = view === 'set' ? 'hidden' : 'visible';
   $('#next').style.visibility = view === 'set' || day >= t ? 'hidden' : 'visible';
+  const seg = $('#seg');
+  if (S.couple && view !== 'set') {
+    seg.classList.remove('hide');
+    seg.innerHTML = [['me', S.name || 'Me'], ['both', 'Both'], ['partner', partnerName()]].map(([v, l]) => `<button data-who="${v}" class="${who === v ? 'on' : ''}">${esc(l)}</button>`).join('');
+    $$('[data-who]', seg).forEach(b => b.onclick = () => { who = b.dataset.who; render() });
+  } else seg.classList.add('hide');
+  $('#fab').classList.toggle('hide', view !== 'log' || who === 'partner');
 }
-$('#prev').onclick = () => { day = addDays(day,-1); render() };
-$('#next').onclick = () => { if (day < todayKey()) { day = addDays(day,1); render() } };
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-  view = b.dataset.v; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b)); render(); scrollTo(0,0);
+$('#prev').onclick = () => { day = addDays(day, -1); render() };
+$('#next').onclick = () => { if (day < todayKey()) { day = addDays(day, 1); render() } };
+$$('nav button').forEach(b => b.onclick = () => {
+  view = b.dataset.v; $$('nav button').forEach(x => x.classList.toggle('on', x === b)); render(); scrollTo(0, 0);
 });
+$('#fab').onclick = () => openComposer();
 
 function render(){
   renderHeader();
-  $('#main').innerHTML = view === 'today' ? viewToday() : view === 'sum' ? viewSummary() : viewSettings();
+  $('#main').innerHTML = view === 'log' ? viewLog() : view === 'sum' ? viewSummary() : viewSettings();
   bind();
 }
 
-/* ---------- Log view ---------- */
-function viewToday(){
-  const t = todayKey(), isToday = day === t, now = new Date().getHours();
-  const slots = slotsFor(day), miss = unlogged(day);
+/* ---------- Log ---------- */
+function defaultStart(k){
+  const { k: tk, m: nm } = nowInfo();
+  const ends = entriesFor(k, 'me').map(e => e.e ?? e.s).filter(x => x != null && (k !== tk || x <= nm));
+  if (ends.length) return Math.max(...ends);
+  const w = hm(S.wake);
+  return k === tk && w > nm ? Math.max(DAY_START, nm - 60) : w;
+}
+function viewLog(){
+  const { k: tk, m: nm } = nowInfo(), isToday = day === tk;
+  const list = entriesFor(day, who);
   let h = '';
-  if (!S.name) h += `<div class="card"><h3>👋 Welcome to Hourly</h3><p class="mute">Each hour, note what you did. At night, see where your day went. Set your name, wake & sleep times in <b>Settings</b> first.</p><button class="btn small" data-go="set">Open settings</button></div>`;
-  if (slots.length && miss.length) h += `<div class="banner"><span><b>${miss.length}</b> hour${miss.length>1?'s':''} not logged yet</span><button class="btn small" data-log="${miss[0]}">Log now</button></div>`;
-  else if (slots.length && !isToday) h += `<div class="banner done"><span>All hours logged ✓</span></div>`;
-  if (!slots.length) h += `<div class="card mute">${isToday ? `Your day starts at ${hLabel(hourOf(S.wake))}. Up early?` : 'Nothing logged this day.'}</div>`;
-  if (slots.length || isToday) h += `<button class="add" data-add="before">＋ add an earlier hour</button>`;
-  for (const hr of slots){
-    const s = L[day]?.s[hr], live = isToday && hr === now;
-    if (s){
-      const c = cat(s.c);
-      h += `<button class="slot" data-log="${hr}"><div class="bar" style="background:${c.color}"></div><div class="t">${hLabel(hr)}–${hLabel(hr+1)}</div><div class="b"><div class="c">${c.emoji} ${esc(c.label)} ${s.f===1?'😊':s.f===-1?'😞':''}</div>${s.n?`<div class="n">${esc(s.n)}</div>`:''}</div></button>`;
-    } else {
-      h += `<button class="slot empty ${live?'now':''}" data-log="${hr}"><div class="t">${hLabel(hr)}–${hLabel(hr+1)}</div><div class="b"><div class="c">${live ? '⏳ In progress — tap to log early' : 'Tap to log'}</div></div></button>`;
-    }
+  if (!S.name) h += `<div class="card"><h3>👋 Welcome to Hourly</h3><p class="mute">Jot down what you've been doing, as loosely as you like: "1:10–1:50 GS1 notes", "TV for a bit". At night, see where the day went. Start by adding your name in <b>Settings</b>.</p><button class="btn small" data-go="set">Open settings</button></div>`;
+  if (who !== 'partner' && day <= tk) {
+    h += isToday
+      ? `<button class="prompt" data-new>What have you been up to since ${fmt(defaultStart(day))}?<span>Tap to log · tags optional · paste WhatsApp lines too</span></button>`
+      : (!list.length ? `<button class="prompt" data-new>Add something you did this day<span>Or paste lines like "1:10-1:50 GS1 notes"</span></button>` : '');
   }
-  if (!isToday && slots.length) h += `<button class="add" data-add="after">＋ add a later hour</button>`;
+  if (!list.length) h += `<p class="mute" style="text-align:center;margin-top:24px">${who === 'partner' ? `Nothing from ${esc(partnerName())} for this day yet.` : 'Nothing logged yet.'}</p>`;
+  let lastEnd = null;
+  for (const e of list) {
+    if (who === 'me' && lastEnd != null && e.s != null && e.s - lastEnd >= 20)
+      h += `<button class="gap" data-new data-s="${lastEnd}" data-e="${e.s}">· ${dur(e.s - lastEnd)} not logged — tap to fill ·</button>`;
+    if (e.e != null || e.s != null) lastEnd = Math.max(lastEnd ?? 0, e.e ?? e.s);
+    const color = who === 'both' ? (mine(e) ? 'var(--acc)' : 'var(--pt)') : (e.tags[0] ? tagColor(e.tags[0]) : 'var(--line)');
+    const len = e.s != null && e.e != null && e.e > e.s ? `<br>${dur(e.e - e.s)}` : '';
+    h += `<button class="ent ${mine(e) ? '' : 'ro'}" ${mine(e) ? `data-id="${e.id}"` : ''}><div class="bar" style="background:${color}"></div>
+      <div class="t">${e.s != null ? fmt(e.s) + (e.e != null ? '–<br>' + fmt(e.e) : '') : '—'}<span style="opacity:.75">${len}</span></div>
+      <div class="b"><div class="x">${e.text ? esc(e.text) : '<i>(no note)</i>'}</div>${e.tags.length ? `<div class="chips">${e.tags.map(chip).join('')}</div>` : ''}
+      ${who === 'both' ? `<div class="who" style="color:${mine(e) ? 'var(--acc)' : 'var(--pt)'}">${esc(mine(e) ? (S.name || 'Me') : e.pname || 'Partner')}</div>` : ''}</div></button>`;
+  }
+  if (who === 'me' && isToday && lastEnd != null && nm - lastEnd >= 20)
+    h += `<button class="gap" data-new>· since ${fmt(lastEnd)} — ${dur(nm - lastEnd)} so far ·</button>`;
   return h;
 }
 
-/* ---------- Log sheet ---------- */
+/* ---------- time parsing (typed or pasted text) ---------- */
+const T = String.raw`(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?`;
+const RANGE = new RegExp(String.raw`(?:from\s+)?${T}\s*(?:-|–|—|to|till|until)\s*${T}`, 'i');
+// Pick the clock reading that makes sense: "1:10" after an 11:30pm entry means 1:10am.
+function resolve(h, mm, ap, ref, after){
+  mm = mm ? +mm : 0; h = +h;
+  if (h > 24 || mm > 59) return null;
+  if (ap) {
+    let m = ((h % 12) + (ap[0].toLowerCase() === 'p' ? 12 : 0)) * 60 + mm;
+    if (m < DAY_START) m += 1440;
+    if (after != null && m <= after && m + 1440 <= DAY_END) m += 1440;
+    return m;
+  }
+  const base = (h > 12 ? h : h % 12) * 60 + mm;
+  const c = (h > 12 ? [base, base + 1440] : [base, base + 720, base + 1440]).filter(x => x >= DAY_START && x < DAY_END);
+  if (!c.length) return null;
+  if (after != null) return c.find(x => x > after) ?? c.at(-1);
+  return c.find(x => x >= ref - 90) ?? c.at(-1);
+}
+function parseLine(line, ref){
+  const wa = /^\s*\[[^\]]{4,40}\]\s*/;           // copied WhatsApp message: "[1:52 am, 14/12/2026] Name: …"
+  if (wa.test(line)) line = line.replace(wa, '').replace(/^[^:]{1,25}:\s*/, '');
+  const m = line.match(RANGE);
+  if (!m) return { text: line.trim() };
+  const sharedAp = !m[3] && m[6] && (+m[1] % 12) <= (+m[4] % 12) ? m[6] : null; // "1:10-1:50pm"
+  const s = resolve(m[1], m[2], m[3] || sharedAp, ref);
+  if (s == null) return { text: line.trim() };
+  const e = resolve(m[4], m[5], m[6], ref, s);
+  const text = (line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length)).replace(/^[\s,:;\-–]+|[\s,:;\-–]+$/g, '').replace(/\s{2,}/g, ' ');
+  return { s, e, text };
+}
+function parseText(text, ref){
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  const out = []; let r = ref;
+  for (const l of lines) {
+    const p = parseLine(l, r);
+    if (p.s == null && out.length && lines.length > 1) { out.at(-1).text += (out.at(-1).text ? '\n' : '') + p.text; continue }
+    out.push(p); if (p.s != null) r = p.e ?? p.s;
+  }
+  return out;
+}
+
+/* ---------- composer ---------- */
 let edit = null;
-function openSheet(hr){
-  const s = L[day]?.s[hr] || {};
-  edit = { hr, c: s.c || null, n: s.n || '', f: s.f ?? null };
-  const prevHr = slotsFor(day).filter(x => x < hr && L[day]?.s[x]).pop();
-  const prev = prevHr != null ? L[day].s[prevHr] : null;
+function openComposer(id, preset){
+  const e = id ? E[id] : null;
+  const { k: tk, m: nm } = nowInfo();
+  const s0 = e ? e.s : preset?.s ?? defaultStart(day);
+  const e0 = e ? e.e : preset?.e ?? (day === tk ? Math.max(Math.round(nm / 5) * 5, (s0 ?? 0) + 5) : (s0 ?? 480) + 60);
+  edit = { id, ref: s0 ?? hm(S.wake), tags: new Set(e ? e.tags : []), touched: new Set(), parsed: null };
+  const used = {}; for (const x of live()) for (const t of x.tags) used[t] = (used[t] || 0) + 1;
+  const names = [...new Set([...S.tags.map(t => t.n), ...Object.keys(used)])].sort((a, b) => (used[b] || 0) - (used[a] || 0));
   $('#sheet').innerHTML = `
-    <h2>${hLabel(hr)} – ${hLabel(hr+1)}</h2>
-    <div class="mute">What did you do this hour?</div>
-    ${prev ? `<button class="btn ghost small" id="same" style="margin-top:10px">↺ Same as before: ${cat(prev.c).emoji} ${esc(cat(prev.c).label)}</button>` : ''}
-    <div class="grid">${S.cats.filter(c => !c.off).map(c => `<button class="cat ${edit.c===c.id?'sel':''}" data-c="${c.id}"><i>${c.emoji}</i>${esc(c.label)}</button>`).join('')}</div>
-    <textarea id="note" placeholder="Note (optional) — e.g. 'project deck', 'lunch with Mumma'">${esc(edit.n)}</textarea>
-    <label class="f">Was this hour well spent?</label>
-    <div class="focus">
-      <button data-f="1" class="${edit.f===1?'sel':''}">😊 Yes</button>
-      <button data-f="0" class="${edit.f===0?'sel':''}">😐 Okay</button>
-      <button data-f="-1" class="${edit.f===-1?'sel':''}">😞 Wasted</button>
+    <h2>${e ? 'Edit entry' : 'What have you been up to?'}</h2>
+    <div class="times">
+      <label>From<input type="time" id="ts" step="300" value="${s0 != null ? toInput(s0) : ''}"></label>
+      <label>To<input type="time" id="te" step="300" value="${e0 != null ? toInput(e0) : ''}"></label>
+      ${day === tk ? '<button class="btn ghost small now" id="tnow">Now</button>' : ''}
     </div>
+    <label class="f">What did you do?</label>
+    <textarea id="tx" placeholder="e.g. GS1 notes, then a bit of TV&#10;&#10;Tip: paste several lines from WhatsApp like&#10;1:10-1:50 GS1 notes&#10;1:50-2:15 phone">${esc(e ? e.text : '')}</textarea>
+    <div class="hint" id="hint"></div>
+    <label class="f">Tags — optional, pick as many as fit</label>
+    <div class="pick" id="pick">${names.map(n => `<button data-t="${esc(n)}" style="--c:${tagColor(n)}" class="${edit.tags.has(n) ? 'sel' : ''}">${esc(n)}</button>`).join('')}</div>
+    <div class="row"><input type="text" id="nt" placeholder="New tag, e.g. GS1 notes"><button class="btn ghost small" id="ntb" style="flex:none">Add tag</button></div>
     <div class="row">
-      ${L[day]?.s[hr] ? '<button class="btn danger" id="clr">Clear</button>' : '<button class="btn ghost" id="cancel">Cancel</button>'}
+      ${e ? '<button class="btn danger" id="del">Delete</button>' : '<button class="btn ghost" id="cancel">Cancel</button>'}
       <button class="btn" id="save">Save</button>
     </div>`;
   $('#sh').classList.add('open');
-  $('#sheet').querySelectorAll('.cat').forEach(b => b.onclick = () => {
-    edit.c = b.dataset.c; $('#sheet').querySelectorAll('.cat').forEach(x => x.classList.toggle('sel', x === b));
-  });
-  $('#sheet').querySelectorAll('.focus button').forEach(b => b.onclick = () => {
-    const v = Number(b.dataset.f); edit.f = edit.f === v ? null : v;
-    $('#sheet').querySelectorAll('.focus button').forEach(x => x.classList.toggle('sel', Number(x.dataset.f) === edit.f));
-  });
-  if ($('#same')) $('#same').onclick = () => { edit.c = prev.c; if (!$('#note').value) $('#note').value = prev.n || ''; if (edit.f == null) edit.f = prev.f ?? null; save() };
+  const setTag = (n, on) => { on ? edit.tags.add(n) : edit.tags.delete(n); const b = $$('#pick button').find(x => x.dataset.t === n); if (b) b.classList.toggle('sel', on) };
+  const tapTag = n => { edit.touched.add(n); setTag(n, !edit.tags.has(n)) };
+  $$('#pick button').forEach(b => b.onclick = () => tapTag(b.dataset.t));
+  $('#ntb').onclick = () => {
+    const n = $('#nt').value.trim().replace(/\s+/g, ' '); if (!n) return;
+    const ex = names.find(x => x.toLowerCase() === n.toLowerCase());
+    if (!ex) {
+      S.tags.push({ n, c: hashColor(n.toLowerCase()), k: [] }); saveS(); names.push(n);
+      $('#pick').insertAdjacentHTML('beforeend', `<button data-t="${esc(n)}" style="--c:${tagColor(n)}">${esc(n)}</button>`);
+      $('#pick').lastElementChild.onclick = () => tapTag(n);
+    }
+    edit.touched.add(ex || n); setTag(ex || n, true); $('#nt').value = '';
+  };
+  if ($('#tnow')) $('#tnow').onclick = () => { $('#te').value = toInput(nowInfo().m) };
+  const flip = x => x == null ? x : x + 720 < DAY_END ? x + 720 : x - 720;
+  const onText = () => {
+    const txt = $('#tx').value;
+    let p = parseText(txt, edit.ref);
+    if (edit.flip) p = p.map(x => ({ ...x, s: flip(x.s), e: flip(x.e) }));
+    edit.parsed = p;
+    const timed = p.filter(x => x.s != null);
+    if (p.length > 1 && timed.length) {
+      $('#hint').innerHTML = `📋 ${p.length} entries: ${esc(fmt(timed[0].s))} → ${esc(fmt(timed.at(-1).e ?? timed.at(-1).s))} <button class="btn ghost small" id="flip" style="padding:3px 8px;margin-left:4px">Flip am/pm</button><br><span class="mute">Tags are picked per line; edit any entry after saving.</span>`;
+      $('#flip').onclick = () => { edit.flip = !edit.flip; onText() };
+    } else if (timed.length === 1) {
+      const x = timed[0]; $('#ts').value = toInput(x.s); if (x.e != null) $('#te').value = toInput(x.e);
+      $('#hint').textContent = `⏱ ${fmt(x.s)}${x.e != null ? '–' + fmt(x.e) : ''} picked up from your text`;
+    } else $('#hint').textContent = '';
+    if (p.length <= 1) { const auto = new Set(autoTags(txt)); for (const n of names) if (!edit.touched.has(n)) setTag(n, auto.has(n)) }
+  };
+  $('#tx').oninput = onText;
+  if (e) edit.touched = new Set(names); // editing: leave tags as they were
   if ($('#cancel')) $('#cancel').onclick = closeSheet;
-  if ($('#clr')) $('#clr').onclick = () => { delete dayObj(day).s[hr]; saveL(); closeSheet(); render() };
-  $('#save').onclick = save;
+  if ($('#del')) $('#del').onclick = () => { if (confirm('Delete this entry?')) { Object.assign(E[id], { del: true, u: Date.now(), dirty: 1 }); saveE(); closeSheet(); render(); trySync() } };
+  $('#save').onclick = saveEntry;
+  if (!e) setTimeout(() => $('#tx').focus(), 250);
 }
-function save(){
-  if (!edit.c) return toast('Pick what you did first');
-  const o = { c: edit.c }; const n = $('#note').value.trim(); if (n) o.n = n; if (edit.f != null) o.f = edit.f;
-  dayObj(day).s[edit.hr] = o; saveL();
-  const next = unlogged(day).find(x => x > edit.hr) ?? unlogged(day)[0];
-  render();
-  if (next != null) { openSheet(next); toast('Saved ✓ — next hour') } else { closeSheet(); toast('Saved ✓') }
+function saveEntry(){
+  const txt = $('#tx').value.trim();
+  const p = edit.parsed || parseText(txt, edit.ref);
+  const base = { person: S.me, pname: S.name, day, u: Date.now(), dirty: 1, del: false };
+  if (!edit.id && p.length > 1 && p.some(x => x.s != null)) {
+    for (const x of p) { const id = uuid(); E[id] = { ...base, id, s: x.s ?? null, e: x.e ?? null, text: x.text, tags: autoTags(x.text) } }
+    saveE(); closeSheet(); render(); toast(`Saved ${p.length} entries ✓`); trySync(); return;
+  }
+  let s = fromInput($('#ts').value), e = fromInput($('#te').value);
+  if (s != null && e != null && e <= s) e += 1440; // ran past midnight
+  if (e != null && e > DAY_END) e = DAY_END;
+  const text = p.length === 1 && p[0].s != null ? p[0].text : txt;
+  if (!text && !edit.tags.size) return toast('Write a few words or pick a tag');
+  const id = edit.id || uuid();
+  E[id] = { ...(E[id] || {}), ...base, id, s, e, text, tags: [...edit.tags] };
+  saveE(); closeSheet(); render(); toast('Saved ✓'); trySync();
 }
 function closeSheet(){ $('#sh').classList.remove('open'); edit = null }
 $('#shbg').onclick = closeSheet;
 
 /* ---------- Summary ---------- */
-function totals(keys){
-  const t = {}; let n = 0, good = 0, bad = 0, rated = 0;
-  for (const k of keys) for (const s of Object.values(L[k]?.s || {})) {
-    t[s.c] = (t[s.c] || 0) + 1; n++;
-    if (s.f != null) { rated++; if (s.f === 1) good++; if (s.f === -1) bad++ }
+function analyse(list){
+  const tags = {}, untagged = { n: 0, t: 0 };
+  for (const e of list) {
+    const d = e.s != null && e.e != null && e.e > e.s ? e.e - e.s : 0;
+    if (!e.tags.length) { untagged.n++; untagged.t += d }
+    for (const t of e.tags) { tags[t] ||= { n: 0, t: 0 }; tags[t].n++; tags[t].t += d }
   }
-  return { t, n, good, bad, rated };
+  const iv = list.filter(e => e.s != null && e.e != null && e.e > e.s).map(e => [e.s, e.e]).sort((a, b) => a[0] - b[0]);
+  let covered = 0, cur = null;
+  for (const [a, b] of iv) { if (!cur || a > cur[1]) { if (cur) covered += cur[1] - cur[0]; cur = [a, b] } else cur[1] = Math.max(cur[1], b) }
+  if (cur) covered += cur[1] - cur[0];
+  return { tags, untagged, covered, iv, count: list.length };
 }
-function bars(t, total, perDay){
-  return Object.entries(t).sort((a,b) => b[1]-a[1]).map(([id, v]) => { const c = cat(id);
-    return `<div class="cb"><div class="l">${c.emoji} ${esc(c.label)}<span>${perDay ? (v/perDay).toFixed(1)+'h/day' : v+'h'} · ${Math.round(v/total*100)}%</span></div><div class="track"><div style="width:${v/total*100}%;background:${c.color}"></div></div></div>` }).join('');
+function bars(A, days){
+  const rows = Object.entries(A.tags);
+  if (A.untagged.n) rows.push(['(no tag)', A.untagged]);
+  const maxT = Math.max(1, ...rows.map(r => r[1].t)), maxN = Math.max(1, ...rows.map(r => r[1].n)), byTime = rows.some(r => r[1].t);
+  rows.sort((a, b) => (b[1].t - a[1].t) || (b[1].n - a[1].n));
+  return rows.map(([n, v]) => `<div class="cb"><div class="l"><span style="color:var(--ink)">${n === '(no tag)' ? '<i>no tag</i>' : esc(n)}</span><span>${v.n}× ${v.t ? '· ' + dur(days ? Math.round(v.t / days) : v.t) + (days ? '/day' : '') : ''}</span></div>
+    <div class="track"><div style="width:${(byTime ? v.t / maxT : v.n / maxN) * 100}%;background:${n === '(no tag)' ? 'var(--mute)' : tagColor(n)}"></div></div></div>`).join('');
+}
+function personSummary(w, label, color){
+  const list = entriesFor(day, w);
+  let h = `<div class="card">${label ? `<h3 style="color:${color}">${esc(label)}</h3>` : ''}`;
+  if (!list.length) return h + `<p class="mute" style="margin:0">Nothing logged this day.</p></div>`;
+  const A = analyse(list);
+  if (A.iv.length) {
+    const a = Math.min(A.iv[0][0], hm(S.wake)), b = Math.max(...A.iv.map(x => x[1])), span = Math.max(60, b - a);
+    h += `<div class="strip">${list.filter(e => e.s != null && e.e != null && e.e > e.s).map(e => `<div style="left:${(e.s - a) / span * 100}%;width:${(e.e - e.s) / span * 100}%;background:${e.tags[0] ? tagColor(e.tags[0]) : 'var(--mute)'}"></div>`).join('')}</div><div class="ends"><span>${fmt(a)}</span><span>${fmt(b)}</span></div>`;
+  }
+  h += `<div class="stats"><div><b>${dur(A.covered) || '–'}</b><span>time noted</span></div><div><b>${A.count}</b><span>entries</span></div><div><b>${Object.keys(A.tags).length}</b><span>kinds of things</span></div></div>`;
+  h += `<h3 style="margin-top:14px">What filled the day</h3>${bars(A)}`;
+  const wk = Array.from({ length: 7 }, (_, i) => addDays(day, -i));
+  const wl = live().filter(e => wk.includes(e.day) && byWho(e, w)), days = new Set(wl.map(e => e.day)).size;
+  if (days > 1) h += `<h3 style="margin-top:18px">Last 7 days <span class="mute" style="font-weight:400">· ${days} days logged</span></h3>${bars(analyse(wl), days)}`;
+  return h + '</div>';
 }
 function viewSummary(){
-  const slots = slotsFor(day), T = totals([day]), miss = unlogged(day).length;
-  let h = `<div class="card"><h3>Your day, hour by hour</h3><div class="strip">${slots.map(hr => { const s = L[day]?.s[hr]; return `<div title="${hLabel(hr)}" style="${s ? 'background:'+cat(s.c).color : ''}"></div>` }).join('') || '<div></div>'}</div>
-    <div class="mute" style="display:flex;justify-content:space-between;margin-top:4px"><span>${slots.length ? hLabel(slots[0]) : ''}</span><span>${slots.length ? hLabel(slots.at(-1)+1) : ''}</span></div></div>`;
-  h += `<div class="card stats"><div><b>${T.n}h</b><span>logged</span></div><div><b>${T.rated ? Math.round(T.good/T.rated*100)+'%' : '–'}</b><span>well spent</span></div><div><b style="color:${miss?'var(--warn)':'inherit'}">${miss}h</b><span>unlogged</span></div></div>`;
-  if (T.n) h += `<div class="card"><h3>Where the time went</h3>${bars(T.t, T.n)}${T.bad ? `<p class="mute">😞 ${T.bad}h felt wasted${wastedOn([day])}</p>` : ''}</div>`;
-  const r = L[day]?.r || '';
-  h += `<div class="card"><h3>End-of-day reflection</h3><textarea id="refl" placeholder="What pulled my focus today? One thing I'll do differently tomorrow…">${esc(r)}</textarea></div>`;
-  const wk = Array.from({length:7}, (_, i) => addDays(day, -i)), W = totals(wk);
-  const days = wk.filter(k => Object.keys(L[k]?.s || {}).length).length;
-  if (W.n) h += `<div class="card"><h3>Last 7 days</h3><p class="mute" style="margin-top:0">${W.n}h logged over ${days} day${days>1?'s':''}${W.rated ? ` · ${Math.round(W.good/W.rated*100)}% well spent` : ''}</p>${bars(W.t, W.n, days)}${W.bad ? `<p class="mute">😞 ${W.bad}h felt wasted${wastedOn(wk)}</p>` : ''}</div>`;
-  h += `<div class="row"><button class="btn ghost" id="share">Share this day's summary</button></div>`;
+  let h = who === 'both'
+    ? personSummary('me', S.name || 'Me', 'var(--acc)') + personSummary('partner', partnerName(), 'var(--pt)')
+    : personSummary(who, who === 'partner' ? partnerName() : '', 'var(--pt)');
+  h += `<p class="mute">Times add up per tag, so an entry with two tags counts toward both.</p>`;
+  if (who !== 'partner') h += `<div class="row"><button class="btn ghost" id="share">Share my day as text</button></div>`;
   return h;
 }
-function wastedOn(keys){
-  const t = {}; for (const k of keys) for (const s of Object.values(L[k]?.s || {})) if (s.f === -1) t[s.c] = (t[s.c]||0) + 1;
-  const top = Object.entries(t).sort((a,b) => b[1]-a[1]).slice(0,2).map(([id,v]) => `${cat(id).label.toLowerCase()} (${v}h)`);
-  return top.length ? ', mostly on ' + top.join(' and ') : '';
-}
 function summaryText(){
-  const T = totals([day]); const d = dateOf(day).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
-  let s = `${S.name ? S.name + "'s" : 'My'} day — ${d}\n`;
-  s += slotsFor(day).map(hr => { const x = L[day]?.s[hr]; return `${hLabel(hr).padEnd(4)} ${x ? cat(x.c).emoji + ' ' + cat(x.c).label + (x.n ? ' — ' + x.n : '') : '·'}` }).join('\n');
-  s += `\n\nTotals: ` + Object.entries(T.t).sort((a,b)=>b[1]-a[1]).map(([id,v]) => `${cat(id).emoji}${v}h`).join(' ');
-  if (T.rated) s += `\nWell spent: ${Math.round(T.good/T.rated*100)}%`;
-  if (L[day]?.r) s += `\nReflection: ${L[day].r}`;
+  const d = dateOf(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const list = entriesFor(day, 'me');
+  let s = `${S.name || 'My day'} — ${d}\n`;
+  s += list.map(e => `${e.s != null ? fmt(e.s) + (e.e != null ? '–' + fmt(e.e) : '') : '•'}  ${e.text || ''}${e.tags.length ? ' [' + e.tags.join(', ') + ']' : ''}`).join('\n');
+  const A = analyse(list);
+  const top = Object.entries(A.tags).sort((a, b) => b[1].t - a[1].t || b[1].n - a[1].n).map(([n, v]) => `${n} ${v.t ? dur(v.t) : v.n + '×'}`);
+  if (top.length) s += `\n\nMostly: ${top.join(' · ')}`;
   return s;
 }
 
 /* ---------- Settings ---------- */
 function viewSettings(){
+  const share = !SUPA_URL
+    ? `<p class="mute" style="margin-top:0">Shared logging is being set up and will switch on here soon.</p>`
+    : S.couple
+    ? `<p class="mute" style="margin-top:0">You're linked ✓ Your partner's entries show under <b>Both</b> and their name at the top. Same code on both phones:</p>
+       <div class="code">${esc(S.couple)}</div>
+       <div class="row"><button class="btn ghost small" id="cpCode">Send code</button><button class="btn ghost small" id="syncNow">Sync now</button></div>
+       <p class="mute">${S.lastSync ? 'Last synced ' + new Date(S.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Not synced yet'}</p>
+       <button class="btn danger small" id="leave">Unlink this phone</button>`
+    : `<p class="mute" style="margin-top:0">See each other's day. One of you creates a code, the other enters it.</p>
+       <div class="row"><button class="btn small" id="mkCode">Create our shared code</button></div>
+       <div class="row"><input type="text" id="joinCode" placeholder="…or enter the code you were sent" autocapitalize="off" autocomplete="off"><button class="btn ghost small" id="join" style="flex:none">Join</button></div>`;
   return `
   <div class="card"><h3>You</h3>
     <label class="f">Your name</label><input type="text" id="sName" value="${esc(S.name)}" placeholder="e.g. Rashmi">
-    <div class="row"><div><label class="f">Usually wake at</label><input type="time" id="sWake" value="${S.wake}" step="3600"></div>
-    <div><label class="f">Usually sleep at</label><input type="time" id="sSleep" value="${S.sleep}" step="3600"></div></div>
+    <div class="row"><div><label class="f">Usually wake at</label><input type="time" id="sWake" value="${S.wake}"></div>
+    <div><label class="f">Usually sleep at</label><input type="time" id="sSleep" value="${S.sleep}"></div></div>
   </div>
-  <div class="card"><h3>⏰ Hourly reminders</h3>
-    <p class="mute" style="margin-top:0">Uses the free <b>ntfy</b> app. Install it, tap <b>+</b>, and subscribe to this topic (keep it private, it's your personal channel):</p>
+  <div class="card"><h3>👫 Share with your partner</h3>${share}</div>
+  <div class="card"><h3>⏰ Hourly check-ins</h3>
+    <p class="mute" style="margin-top:0">Uses the free <b>ntfy</b> app. Install it, tap <b>+</b>, and subscribe to your personal topic:</p>
     <div class="row"><input type="text" readonly value="${S.topic}" id="sTopic"><button class="btn ghost small" id="cpy" style="flex:none">Copy</button></div>
     <div class="row"><button class="btn ghost small" id="test">Send test ping</button>
-      <button class="btn small" id="rem">${S.remind ? 'Reminders ON ✓' : 'Turn on reminders'}</button></div>
-    <p class="mute">${S.remind ? `Scheduled through ${esc(S.scheduled.at(-1) || '—')}. Each time you open Hourly, the next few days are topped up — open it at least once every 2 days. Pings fire at the end of each hour from ${hLabel(hourOf(S.wake)+1)} to ${hLabel(sleepHour())}.` : 'Once on, you get a ping at the end of every waking hour.'}</p>
-    <label class="mute" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tap" ${S.tapOpens?'checked':''}> Tapping the ping opens Hourly ${isIOS ? '(off is better on iPhone: it opens Safari, not your home-screen app)' : ''}</label>
+      <button class="btn small" id="rem">${S.remind ? 'Check-ins ON ✓' : 'Turn on check-ins'}</button></div>
+    <p class="mute">${S.remind ? `Scheduled through ${esc(S.scheduled.at(-1) || '—')}. Opening Hourly tops up the next few days, so open it at least every 2 days.` : 'A gentle ping every hour while you\'re awake.'}</p>
+    <label class="mute" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tap" ${S.tapOpens ? 'checked' : ''}> Tapping the ping opens Hourly ${isIOS ? '(leave off on iPhone: it opens Safari, not your home-screen app)' : ''}</label>
   </div>
-  <div class="card"><h3>Categories</h3><p class="mute" style="margin-top:0">Edit the emoji, name or colour. Untick to hide one.</p>
-    ${S.cats.map((c,i) => `<div class="catrow"><input type="checkbox" data-ci="${i}" data-k="on" ${c.off?'':'checked'}><input class="e" type="text" data-ci="${i}" data-k="emoji" value="${esc(c.emoji)}"><input type="text" data-ci="${i}" data-k="label" value="${esc(c.label)}"><input type="color" data-ci="${i}" data-k="color" value="${c.color}"></div>`).join('')}
-    <button class="btn ghost small" id="addCat" style="margin-top:6px">＋ Add category</button>
+  <div class="card"><h3>Tags</h3><p class="mute" style="margin-top:0">Suggestions shown when you log. Add new ones right from the log screen.</p>
+    ${S.tags.map((t, i) => `<div class="tagrow"><input type="color" data-ti="${i}" value="${t.c}"><span>${esc(t.n)}</span><button data-tdel="${i}" aria-label="Remove">✕</button></div>`).join('')}
   </div>
-  <div class="card"><h3>Your data</h3><p class="mute" style="margin-top:0">Everything stays on this phone. Back it up now and then.</p>
+  <div class="card"><h3>Your data</h3><p class="mute" style="margin-top:0">Saved on this phone${S.couple ? ' and in your shared space' : ''}. A backup now and then doesn't hurt.</p>
     <div class="row"><button class="btn ghost small" id="exp">Back up (JSON)</button><button class="btn ghost small" id="csv">Export CSV</button></div>
     <div class="row"><button class="btn ghost small" id="imp">Restore backup</button><input type="file" id="impf" accept=".json,application/json" class="hide"></div>
   </div>
   <p class="mute" style="text-align:center">Hourly v${VERSION}</p>`;
 }
 
-/* ---------- reminders (ntfy scheduled messages) ---------- */
+/* ---------- sync (Supabase) ---------- */
+let syncing = null;
+function sync(){ return syncing ||= doSync().finally(() => syncing = null) }
+async function doSync(){
+  if (!SUPA_URL || !S.couple || !navigator.onLine) return;
+  const dirty = Object.values(E).filter(e => e.dirty), sent = dirty.map(e => [e.id, e.u]);
+  const headers = { 'Content-Type': 'application/json', apikey: SUPA_KEY };
+  if (!SUPA_KEY.startsWith('sb_')) headers.Authorization = 'Bearer ' + SUPA_KEY;
+  const r = await fetch(SUPA_URL + '/rest/v1/rpc/hourly_sync', { method: 'POST', headers, body: JSON.stringify({
+    p_couple: S.couple, p_since: S.lastSync,
+    p_upserts: dirty.map(e => ({ id: e.id, person: e.person, pname: e.pname, day: e.day, s: e.s, e: e.e, text: e.text, tags: e.tags, del: !!e.del }))
+  }) });
+  if (!r.ok) throw new Error('sync ' + r.status);
+  const rows = await r.json();
+  for (const [id, u] of sent) if (E[id] && E[id].u === u) delete E[id].dirty;
+  let max = S.lastSync, changed = false;
+  for (const x of rows) {
+    if (!max || x.updated_at > max) max = x.updated_at;
+    if (E[x.id]?.dirty || (E[x.id] && mine(E[x.id]) && sent.some(([id]) => id === x.id))) continue;
+    E[x.id] = { id: x.id, person: x.person, pname: x.pname, day: x.day, s: x.start_min, e: x.end_min, text: x.text, tags: x.tags || [], del: x.deleted, u: Date.parse(x.updated_at) };
+    changed = true;
+  }
+  S.lastSync = max; saveS(); saveE();
+  if (changed && !edit) render();
+}
+const trySync = () => sync().catch(() => {});
+
+/* ---------- check-ins (ntfy scheduled messages) ---------- */
 async function ntfy(msg){
-  const r = await fetch('https://ntfy.sh/', { method:'POST', body: JSON.stringify({ topic: S.topic, tags:['hourglass_flowing_sand'], ...msg }) });
+  const r = await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: S.topic, tags: ['hourglass_flowing_sand'], ...msg }) });
   if (!r.ok) throw new Error('ntfy ' + r.status);
 }
 const appURL = () => location.href.split('#')[0].split('?')[0];
+const sleepMin = () => { const m = hm(S.sleep); return m < DAY_START ? m + 1440 : m };
 let topping = null;
 function topUpReminders(){ return topping ||= doTopUp().finally(() => topping = null) }
 async function doTopUp(){
   if (!S.remind || !navigator.onLine) return;
   const nowS = Date.now() / 1000;
-  for (let i = 0; i < 3; i++){
+  for (let i = 0; i < 3; i++) {
     const k = addDays(todayKey(), i);
     if (S.scheduled.includes(k)) continue;
-    const base = dateOf(k);
-    for (let h = hourOf(S.wake) + 1; h <= sleepHour(); h++){
-      const at = Math.floor(new Date(base.getFullYear(), base.getMonth(), base.getDate(), h).getTime() / 1000);
+    const b = dateOf(k);
+    for (let m = hm(S.wake) + 60; m <= sleepMin(); m += 60) {
+      const at = Math.floor(new Date(b.getFullYear(), b.getMonth(), b.getDate(), 0, m).getTime() / 1000);
       if (at < nowS + 30 || at > nowS + 70*3600) continue;
-      const m = { title: `${hLabel(h-1)}–${hLabel(h)} is done ⏳`, message: h === sleepHour() ? 'Log your last hour and take a look at your day 🌙' : 'What did you do this past hour? Log it in Hourly.', delay: String(at) };
-      if (S.tapOpens) m.click = appURL();
-      await ntfy(m); await new Promise(r => setTimeout(r, 150));
+      const last = m + 60 > sleepMin();
+      const msg = { title: last ? 'Wrapping up the day 🌙' : 'Quick check-in ⏳', message: last ? 'Note what you did lately, then peek at your day summary.' : 'What have you been up to this past hour?', delay: String(at) };
+      if (S.tapOpens) msg.click = appURL();
+      await ntfy(msg); await new Promise(r => setTimeout(r, 150));
     }
     S.scheduled.push(k);
   }
@@ -347,66 +544,79 @@ async function doTopUp(){
 }
 
 /* ---------- export ---------- */
-function download(name, text, type){
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
-}
+function download(name, text, type){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click() }
 
 /* ---------- binding ---------- */
 function bind(){
-  document.querySelectorAll('[data-log]').forEach(b => b.onclick = () => openSheet(Number(b.dataset.log)));
-  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => document.querySelector(`nav [data-v="${b.dataset.go}"]`).click());
-  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
-    const d = dayObj(day), sl = slotsFor(day);
-    if (b.dataset.add === 'before') d.wake = Math.max(0, (sl[0] ?? hourOf(S.wake)) - 1);
-    else d.end = Math.min(23, (sl.at(-1) ?? hourOf(S.wake)) + 1);
-    saveL(); render();
-  });
-  const refl = $('#refl'); if (refl) refl.oninput = () => { dayObj(day).r = refl.value; saveL() };
+  $$('[data-new]').forEach(b => b.onclick = () => openComposer(null, b.dataset.s ? { s: +b.dataset.s, e: +b.dataset.e } : null));
+  $$('[data-id]').forEach(b => b.onclick = () => openComposer(b.dataset.id));
+  $$('[data-go]').forEach(b => b.onclick = () => $(`nav [data-v="${b.dataset.go}"]`).click());
   const sh = $('#share'); if (sh) sh.onclick = async () => {
     const text = summaryText();
     if (navigator.share) { try { await navigator.share({ text }) } catch {} }
-    else { await navigator.clipboard.writeText(text); toast('Copied — paste it to your partner') }
+    else { await navigator.clipboard.writeText(text); toast('Copied, paste it anywhere') }
   };
   if (view !== 'set') return;
-  $('#sName').onchange = e => { S.name = e.target.value.trim(); saveS(); renderHeader() };
-  $('#sWake').onchange = e => { S.wake = e.target.value || '08:00'; saveS(); render() };
-  $('#sSleep').onchange = e => { S.sleep = e.target.value || '23:00'; saveS(); render() };
+  $('#sName').onchange = e => { S.name = e.target.value.trim(); saveS();
+    for (const x of Object.values(E)) if (mine(x)) Object.assign(x, { pname: S.name, u: Date.now(), dirty: 1 }); saveE(); renderHeader(); trySync() };
+  $('#sWake').onchange = e => { S.wake = e.target.value || '08:00'; saveS() };
+  $('#sSleep').onchange = e => { S.sleep = e.target.value || '23:00'; saveS() };
+  const linked = () => { for (const x of Object.values(E)) if (mine(x)) x.dirty = 1; S.lastSync = null; saveS(); saveE(); toast('Linking…');
+    sync().then(() => { toast('Linked ✓'); render() }).catch(() => toast('Could not reach the shared space, will retry')) };
+  if ($('#mkCode')) $('#mkCode').onclick = () => {
+    if (!S.name) return toast('Add your name first');
+    S.couple = 'hly-' + rnd(6) + '-' + rnd(6) + '-' + rnd(6); linked(); render();
+  };
+  if ($('#join')) $('#join').onclick = () => {
+    const c = $('#joinCode').value.trim().toLowerCase();
+    if (!/^hly-[a-z0-9]{6}-[a-z0-9]{6}-[a-z0-9]{6}$/.test(c)) return toast('That code doesn\'t look right — copy it exactly');
+    if (!S.name) return toast('Add your name first');
+    S.couple = c; linked(); render();
+  };
+  if ($('#cpCode')) $('#cpCode').onclick = async () => {
+    const text = `Join me on Hourly 🕐\n${appURL()}\nSettings → Share with your partner → enter:\n${S.couple}`;
+    if (navigator.share) { try { await navigator.share({ text }) } catch {} } else { await navigator.clipboard.writeText(S.couple); toast('Code copied') }
+  };
+  if ($('#syncNow')) $('#syncNow').onclick = () => sync().then(() => { toast('Synced ✓'); render() }).catch(() => toast('Could not sync — are you online?'));
+  if ($('#leave')) $('#leave').onclick = () => {
+    if (!confirm('Unlink this phone? Your own entries stay here; your partner\'s disappear from this phone.')) return;
+    for (const [id, x] of Object.entries(E)) if (!mine(x)) delete E[id];
+    S.couple = ''; S.lastSync = null; who = 'me'; saveS(); saveE(); render();
+  };
   $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(S.topic); toast('Topic copied') } catch { $('#sTopic').select() } };
-  $('#test').onclick = async () => { try { await ntfy({ title: 'Hourly test ✓', message: 'Reminders reach this phone. You are set!' }); toast('Sent — check the ntfy app') } catch { toast('Could not reach ntfy — are you online?') } };
+  $('#test').onclick = async () => { try { await ntfy({ title: 'Hourly test ✓', message: 'Check-ins reach this phone. You are set!' }); toast('Sent — check the ntfy app') } catch { toast('Could not reach ntfy — are you online?') } };
   $('#rem').onclick = async () => {
-    if (S.remind) { if (confirm('Stop topping up reminders? (Pings already scheduled for the next day or two will still arrive.)')) { S.remind = false; S.scheduled = []; saveS(); render() } return }
+    if (S.remind) { if (confirm('Stop topping up check-ins? (Pings already scheduled for the next day or two will still arrive.)')) { S.remind = false; S.scheduled = []; saveS(); render() } return }
     S.remind = true; saveS(); toast('Scheduling…');
-    try { await topUpReminders(); toast('Reminders scheduled ✓') } catch { S.remind = false; saveS(); toast('Could not reach ntfy — try again online') }
+    try { await topUpReminders(); toast('Check-ins scheduled ✓') } catch { S.remind = false; saveS(); toast('Could not reach ntfy — try again online') }
     render();
   };
   $('#tap').onchange = e => { S.tapOpens = e.target.checked; saveS() };
-  document.querySelectorAll('[data-ci]').forEach(inp => inp.onchange = () => {
-    const c = S.cats[inp.dataset.ci], k = inp.dataset.k;
-    if (k === 'on') c.off = !inp.checked || undefined; else c[k] = inp.value.trim() || c[k];
-    saveS();
-  });
-  $('#addCat').onclick = () => { S.cats.push({ id: 'c' + Date.now().toString(36), label: 'New category', emoji: '⭐', color: '#5c7cfa' }); saveS(); render() };
-  $('#exp').onclick = () => download(`hourly-backup-${todayKey()}.json`, JSON.stringify({ app:'hourly', v:1, settings:S, logs:L }, null, 1), 'application/json');
+  $$('[data-ti]').forEach(i => i.onchange = () => { S.tags[i.dataset.ti].c = i.value; saveS() });
+  $$('[data-tdel]').forEach(b => b.onclick = () => { const t = S.tags[b.dataset.tdel]; if (confirm(`Remove "${t.n}" from suggestions? Past entries keep it.`)) { S.tags.splice(b.dataset.tdel, 1); saveS(); render() } });
+  $('#exp').onclick = () => download(`hourly-backup-${todayKey()}.json`, JSON.stringify({ app: 'hourly', v: 2, settings: S, entries: E }, null, 1), 'application/json');
   $('#csv').onclick = () => {
-    const rows = [['date','hour','category','note','well_spent']];
-    for (const k of Object.keys(L).sort()) for (const h of Object.keys(L[k].s).map(Number).sort((a,b)=>a-b)) { const s = L[k].s[h]; rows.push([k, `${pad(h)}:00`, cat(s.c).label, s.n || '', s.f === 1 ? 'yes' : s.f === 0 ? 'okay' : s.f === -1 ? 'wasted' : '']) }
-    download(`hourly-${todayKey()}.csv`, rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'), 'text/csv');
+    const rows = [['date','person','start','end','minutes','what','tags']];
+    for (const e of live().sort((a, b) => a.day.localeCompare(b.day) || (a.s ?? 1e4) - (b.s ?? 1e4)))
+      rows.push([e.day, mine(e) ? S.name : e.pname, e.s != null ? toInput(e.s) : '', e.e != null ? toInput(e.e) : '', e.s != null && e.e != null ? e.e - e.s : '', e.text, e.tags.join('; ')]);
+    download(`hourly-${todayKey()}.csv`, rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
   };
   $('#imp').onclick = () => $('#impf').click();
-  $('#impf').onchange = async e => {
-    try { const j = JSON.parse(await e.target.files[0].text()); if (j.app !== 'hourly') throw 0;
+  $('#impf').onchange = async ev => {
+    try { const j = JSON.parse(await ev.target.files[0].text()); if (j.app !== 'hourly' || j.v !== 2) throw 0;
       if (!confirm('Replace the data on this phone with this backup?')) return;
-      S = j.settings; L = j.logs; saveS(); saveL(); render(); toast('Restored ✓') } catch { toast('That is not an Hourly backup file') }
+      S = j.settings; E = j.entries; saveS(); saveE(); render(); toast('Restored ✓') } catch { toast('That is not an Hourly v2 backup file') }
   };
 }
 
 /* ---------- start ---------- */
 let lastToday = todayKey();
-function refresh(){ const t = todayKey(); if (t !== lastToday) { if (day === lastToday) day = t; lastToday = t } if (!edit) render(); topUpReminders().catch(() => {}) }
+function refresh(){ const t = todayKey(); if (t !== lastToday) { if (day === lastToday) day = t; lastToday = t } if (!edit) render(); topUpReminders().catch(() => {}); trySync() }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });
-setInterval(() => { if (!document.hidden && !edit && view === 'today') render() }, 60000);
+setInterval(() => { if (!document.hidden) { trySync(); if (!edit && view === 'log') render() } }, 60000);
 render();
 topUpReminders().catch(() => {});
+trySync();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 </script>
