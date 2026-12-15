@@ -111,7 +111,7 @@ h3{font-size:15px;margin:0 0 8px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = '2.4';
+const VERSION = '2.5';
 // Shared space (Supabase). Empty = this phone only.
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
@@ -132,14 +132,25 @@ const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platfor
 const rnd = (n = 8) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === 'x' ? r : (r&3|8)).toString(16) });
 
-/* A "day" runs 4am → 4am, so a late night (11:30pm–2:15am) stays in one day.
-   Times are minutes from that day's midnight: 1:10am of the same night = 25*60+10. */
-const DAY_START = 240, DAY_END = 1680;
-function nowInfo(){ const d = new Date(); let m = d.getHours()*60 + d.getMinutes(), k = keyOf(d); if (m < DAY_START) { m += 1440; k = addDays(k, -1) } return { k, m } }
+/* A "day" runs midnight → midnight. Times are minutes from that day's midnight.
+   An entry that runs past midnight (11:30pm–12:45am) is stored once, on the day it started, with an
+   end past 1440; each day's view and summary only count the part of it that falls inside that day. */
+const DAY_END = 1440, SPAN_MAX = 2880;
+function nowInfo(){ const d = new Date(); return { k: keyOf(d), m: d.getHours()*60 + d.getMinutes() } }
 const todayKey = () => nowInfo().k;
-function fmt(m){ if (m == null) return ''; const h = Math.floor(m/60) % 24, mm = m % 60; return (h % 12 || 12) + (mm ? ':' + pad(mm) : '') + (h < 12 ? 'am' : 'pm') }
-const toInput = m => `${pad(Math.floor(m/60) % 24)}:${pad(m % 60)}`;
-const fromInput = v => { if (!v) return null; const [h, mm] = v.split(':').map(Number); let m = h*60 + mm; if (m < DAY_START) m += 1440; return m };
+const clock = m => ((m % 1440) + 1440) % 1440;
+function fmt(m){ if (m == null) return ''; m = clock(m); const h = Math.floor(m/60), mm = m % 60; return (h % 12 || 12) + (mm ? ':' + pad(mm) : '') + (h < 12 ? 'am' : 'pm') }
+const toInput = m => { m = clock(m); return `${pad(Math.floor(m/60))}:${pad(m % 60)}` };
+const fromInput = v => { if (!v) return null; const [h, mm] = v.split(':').map(Number); return h*60 + mm };
+// Put an entry on the day it starts: a start before midnight belongs to the day before, one past the next midnight to the day after.
+function place(k, s, e){
+  if (s == null) return { day: k, s, e };
+  while (s < 0) { k = addDays(k, -1); s += 1440; if (e != null) e += 1440 }
+  while (s >= 1440) { k = addDays(k, 1); s -= 1440; if (e != null) e -= 1440 }
+  if (e != null && e - s > 1440) e = s + 1440;
+  return { day: k, s, e };
+}
+const shortDay = k => dateOf(k).toLocaleDateString(undefined, { weekday: 'short' });
 const dur = m => !m ? '' : m < 60 ? m + 'm' : Math.floor(m/60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
 const hm = t => { const [h, m] = t.split(':').map(Number); return h*60 + m };
 
@@ -157,7 +168,8 @@ const DEFAULT_TAGS = [
   ['Phone','#e03131','phone scrolling instagram insta youtube reels whatsapp'],
   ['Commute','#5c636a','commute drive driving travel cab metro'],
   ['Getting ready','#66a80f','bath shower ready'],
-  ['Rest','#adb5bd','nap rest slept sleep']
+  ['Rest','#adb5bd','nap rest'],
+  ['Sleep','#364fc7','sleep slept sleeping']
 ].map(([n, c, k]) => ({ n, c, k: k.split(' ') }));
 const hashColor = s => PALETTE[[...s].reduce((a, ch) => (a*31 + ch.charCodeAt(0)) >>> 0, 7) % PALETTE.length];
 const tagColor = n => (S.tags.find(t => t.n.toLowerCase() === n.toLowerCase()) || {}).c || hashColor(n.toLowerCase());
@@ -193,6 +205,18 @@ function splitTime(tags, total, fixed = {}){
   return out;
 }
 const entryDur = e => e.s != null && e.e != null && e.e > e.s ? e.e - e.s : 0;
+// The part of entry e that falls on day k, in k's minutes; null when none of it does.
+function clipTo(e, s, en, cont){
+  const full = entryDur(e), part = en - s;
+  const split = e.split && full ? Object.fromEntries(Object.entries(e.split).map(([t, v]) => [t, Math.round(v * part / full)])) : e.split;
+  return { ...e, s, e: en, split, cont, tail: !cont };
+}
+function piece(e, k){
+  const over = e.s != null && e.e != null && e.e > DAY_END;
+  if (e.day === k) return over ? clipTo(e, e.s, DAY_END, false) : e;
+  if (over && e.day === addDays(k, -1)) return clipTo(e, Math.max(0, e.s - 1440), e.e - 1440, true);
+  return null;
+}
 const cleanSplit = (tags, fixed) => { const o = {}; if (tags.length > 1) for (const t of tags) if (fixed[t] != null) o[t] = fixed[t]; return Object.keys(o).length ? o : undefined };
 
 /* ---------- state ---------- */
@@ -251,7 +275,15 @@ if (S.couple) {
   for (const e of Object.values(E)) if (!mine(e)) e.g = S.couple;
   delete S.couple; delete S.lastSync; saveS(); saveE();
 }
-const entriesFor = (k, w) => live().filter(e => e.day === k && byWho(e, w)).sort((a, b) => (a.s ?? 1e4) - (b.s ?? 1e4) || a.u - b.u);
+const entriesFor = (k, w) => live().filter(e => byWho(e, w)).map(e => piece(e, k)).filter(Boolean).sort((a, b) => (a.s ?? 1e4) - (b.s ?? 1e4) || a.u - b.u);
+// v2.5: days now run midnight → midnight (they ran 4am → 4am). Entries that started after midnight move to the next day.
+function midnightDay(e){ if (e.day === META || e.s == null || e.s < 1440) return false; Object.assign(e, place(e.day, e.s, e.e)); return true }
+if (!S.midnight) {
+  for (const e of Object.values(E)) if (midnightDay(e) && mine(e)) { e.u = Date.now(); e.dirty = 1 }
+  const rest = S.tags.find(t => t.n === 'Rest'); if (rest) rest.k = (rest.k || []).filter(w => w !== 'sleep' && w !== 'slept');
+  if (!S.tags.some(t => t.n.toLowerCase() === 'sleep')) S.tags.push({ n: 'Sleep', c: '#364fc7', k: ['sleep', 'slept', 'sleeping'] });
+  S.midnight = 1; saveS(); saveE();
+}
 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400) }
 
@@ -294,8 +326,14 @@ function defaultStart(k){
   const { k: tk, m: nm } = nowInfo();
   const ends = entriesFor(k, 'me').map(e => e.e ?? e.s).filter(x => x != null && (k !== tk || x <= nm));
   if (ends.length) return Math.max(...ends);
+  if (k === tk) { const L = lastNight(); if (L != null) return L }
   const w = hm(S.wake);
-  return k === tk && w > nm ? Math.max(DAY_START, nm - 60) : w;
+  return k === tk && w > nm ? Math.max(0, nm - 60) : w;
+}
+// Where yesterday's log stopped, in today's minutes (negative = before midnight).
+function lastNight(){
+  const y = entriesFor(addDays(todayKey(), -1), 'me').map(e => e.e ?? e.s).filter(x => x != null);
+  return y.length ? Math.max(...y) - 1440 : null;
 }
 function viewLog(){
   const { k: tk, m: nm } = nowInfo(), isToday = day === tk;
@@ -308,21 +346,32 @@ function viewLog(){
       : (!list.length ? `<button class="prompt" data-new>Add something you did this day<span>Or paste lines like "1:10-1:50 GS1 notes"</span></button>` : '');
   }
   if (!list.length) h += `<p class="mute" style="text-align:center;margin-top:24px">${who !== 'me' && who !== 'all' ? `Nothing from ${esc(person(who).name)} for this day yet.` : 'Nothing logged yet.'}</p>`;
+  const own = list.filter(mine), sleepy = (a, b) => b - a >= 180 && a < 360;
+  if (who === 'me' && isToday) {   // overnight: offer to log the sleep in one tap
+    const L = own.length ? Math.max(...own.map(e => e.e ?? e.s ?? 0)) : lastNight();
+    if (L != null && L < 360 && nm - L >= 180)
+      h = h.replace('<button class="prompt"', `<button class="prompt sleep" data-new data-sleep data-s="${L}" data-e="${Math.round(nm / 5) * 5}">😴 Slept ${fmt(L)} → ${fmt(Math.round(nm / 5) * 5)}?<span>Tap to log your sleep · adjust the times if needed</span></button><button class="prompt"`);
+  }
   let lastEnd = null;
   for (const e of list) {
     if (who === 'me' && lastEnd != null && e.s != null && e.s - lastEnd >= 20)
-      h += `<button class="gap" data-new data-s="${lastEnd}" data-e="${e.s}">· ${dur(e.s - lastEnd)} not logged — tap to fill ·</button>`;
+      h += `<button class="gap" data-new data-s="${lastEnd}" data-e="${e.s}" ${sleepy(lastEnd, e.s) ? 'data-sleep' : ''}>· ${sleepy(lastEnd, e.s) ? '😴 ' : ''}${dur(e.s - lastEnd)} not logged — ${sleepy(lastEnd, e.s) ? 'slept? ' : ''}tap to fill ·</button>`;
     if (e.e != null || e.s != null) lastEnd = Math.max(lastEnd ?? 0, e.e ?? e.s);
     const pc = person(e.person).color;
     const color = who === 'all' ? pc : (e.tags[0] ? tagColor(e.tags[0]) : 'var(--line)');
     const len = e.s != null && e.e != null && e.e > e.s ? `<br>${dur(e.e - e.s)}` : '';
     h += `<button class="ent ${mine(e) ? '' : 'ro'}" ${mine(e) ? `data-id="${e.id}"` : ''}><div class="bar" style="background:${color}"></div>
       <div class="t">${e.s != null ? fmt(e.s) + (e.e != null ? '–<br>' + fmt(e.e) : '') : '—'}<span style="opacity:.75">${len}</span></div>
-      <div class="b"><div class="x">${e.text ? esc(e.text) : '<i>(no note)</i>'}</div>${e.tags.length ? `<div class="chips">${(sp => e.tags.map(t => chip(t, e.tags.length > 1 ? sp[t] : 0)).join(''))(splitTime(e.tags, entryDur(e), e.split))}</div>` : ''}
+      <div class="b">${e.cont ? `<div class="mute" style="font-size:12px">↩ continued from ${shortDay(addDays(day, -1))}</div>` : ''}<div class="x">${e.text ? esc(e.text) : '<i>(no note)</i>'}</div>${e.tail ? `<div class="mute" style="font-size:12px">↪ runs past midnight into ${shortDay(addDays(day, 1))}</div>` : ''}${e.tags.length ? `<div class="chips">${(sp => e.tags.map(t => chip(t, e.tags.length > 1 ? sp[t] : 0)).join(''))(splitTime(e.tags, entryDur(e), e.split))}</div>` : ''}
       ${who === 'all' ? `<div class="who" style="color:${pc}">${esc(mine(e) ? (S.name || 'Me') : person(e.person).name)}</div>` : ''}</div></button>`;
   }
   if (who === 'me' && isToday && lastEnd != null && nm - lastEnd >= 20)
     h += `<button class="gap" data-new>· since ${fmt(lastEnd)} — ${dur(nm - lastEnd)} so far ·</button>`;
+  if ((who === 'me' || who === 'all') && day < tk && list.length) {   // close of a past day
+    if (who === 'me' && lastEnd != null && DAY_END - lastEnd >= 20)
+      h += `<button class="gap" data-new data-s="${lastEnd}" data-e="${DAY_END}">· 🌙 Last entry ended ${fmt(lastEnd)} — ${dur(DAY_END - lastEnd)} before midnight not logged, tap to fill ·</button>`;
+    h += `<p class="mute" style="text-align:center;font-size:13px;margin:6px 0">🌙 Day closed at midnight</p>`;
+  }
   return h;
 }
 
@@ -330,38 +379,34 @@ function viewLog(){
 const T = String.raw`(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?`;
 const RANGE = new RegExp(String.raw`(?:from\s+)?${T}\s*(?:-|–|—|to|till|until)\s*${T}`, 'i');
 // Pick the clock reading that makes sense: "1:10" after an 11:30pm entry means 1:10am.
-function resolve(h, mm, ap, ref, after){
+// Times may land on the evening before (negative) or after midnight (past 1440); `lim` (today only) = now, so a start is never in the future.
+function resolve(h, mm, ap, ref, after, lim){
   mm = mm ? +mm : 0; h = +h;
   if (h > 24 || mm > 59) return null;
-  if (ap) {
-    let m = ((h % 12) + (ap[0].toLowerCase() === 'p' ? 12 : 0)) * 60 + mm;
-    if (m < DAY_START) m += 1440;
-    if (after != null && m <= after && m + 1440 <= DAY_END) m += 1440;
-    return m;
-  }
-  const base = (h > 12 ? h : h % 12) * 60 + mm;
-  const c = (h > 12 ? [base, base + 1440] : [base, base + 720, base + 1440]).filter(x => x >= DAY_START && x < DAY_END);
-  if (!c.length) return null;
+  const base = ap ? ((h % 12) + (ap[0].toLowerCase() === 'p' ? 12 : 0)) * 60 + mm : (h > 12 ? h : h % 12) * 60 + mm;
+  const c = (ap || h > 12 ? [base] : [base, base + 720]).flatMap(x => [x - 1440, x, x + 1440]).filter(x => x >= -1440 && x < SPAN_MAX).sort((a, b) => a - b);
   if (after != null) return c.find(x => x > after) ?? c.at(-1);
-  return c.find(x => x >= ref - 90) ?? c.at(-1);
+  let m = ap ? base : c.find(x => x >= ref - 90) ?? c.at(-1);
+  if (lim != null && m > lim) m = c.filter(x => x <= lim).at(-1) ?? m;
+  return m;
 }
-function parseLine(line, ref){
+function parseLine(line, ref, lim){
   const wa = /^\s*\[[^\]]{4,40}\]\s*/;           // copied WhatsApp message: "[1:52 am, 14/12/2026] Name: …"
   if (wa.test(line)) line = line.replace(wa, '').replace(/^[^:]{1,25}:\s*/, '');
   const m = line.match(RANGE);
   if (!m) return { text: line.trim() };
   const sharedAp = !m[3] && m[6] && (+m[1] % 12) <= (+m[4] % 12) ? m[6] : null; // "1:10-1:50pm"
-  const s = resolve(m[1], m[2], m[3] || sharedAp, ref);
+  const s = resolve(m[1], m[2], m[3] || sharedAp, ref, null, lim);
   if (s == null) return { text: line.trim() };
   const e = resolve(m[4], m[5], m[6], ref, s);
   const text = (line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length)).replace(/^[\s,:;\-–]+|[\s,:;\-–]+$/g, '').replace(/\s{2,}/g, ' ');
   return { s, e, text };
 }
-function parseText(text, ref){
+function parseText(text, ref, lim){
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   const out = []; let r = ref;
   for (const l of lines) {
-    const p = parseLine(l, r);
+    const p = parseLine(l, r, out.some(x => x.s != null) ? null : lim);
     if (p.s == null && out.length && lines.length > 1) { out.at(-1).text += (out.at(-1).text ? '\n' : '') + p.text; continue }
     out.push(p); if (p.s != null) r = p.e ?? p.s;
   }
@@ -375,7 +420,7 @@ function openComposer(id, preset){
   const { k: tk, m: nm } = nowInfo();
   const s0 = e ? e.s : preset?.s ?? defaultStart(day);
   const e0 = e ? e.e : preset?.e ?? (day === tk ? Math.max(Math.round(nm / 5) * 5, (s0 ?? 0) + 5) : (s0 ?? 480) + 60);
-  edit = { id, ref: s0 ?? hm(S.wake), tags: new Set(e ? e.tags : []), touched: new Set(), parsed: null, fixed: { ...(e?.split || {}) }, manual: new Set(Object.keys(e?.split || {})) };
+  edit = { id, day: e ? e.day : day, lim: !e && day === tk ? nm + 30 : null, ref: s0 ?? hm(S.wake), tags: new Set(e ? e.tags : preset?.tags || []), touched: new Set(), parsed: null, fixed: { ...(e?.split || {}) }, manual: new Set(Object.keys(e?.split || {})) };
   const used = {}; for (const x of live()) for (const t of x.tags) used[t] = (used[t] || 0) + 1;
   const names = [...new Set([...S.tags.map(t => t.n), ...Object.keys(used)])].sort((a, b) => (used[b] || 0) - (used[a] || 0));
   $('#sheet').innerHTML = `
@@ -386,7 +431,7 @@ function openComposer(id, preset){
       ${day === tk ? '<button class="btn ghost small now" id="tnow">Now</button>' : ''}
     </div>
     <label class="f">What did you do?</label>
-    <textarea id="tx" placeholder="e.g. GS1 notes, then a bit of TV&#10;&#10;Tip: paste several lines from WhatsApp like&#10;1:10-1:50 GS1 notes&#10;1:50-2:15 phone">${esc(e ? e.text : '')}</textarea>
+    <textarea id="tx" placeholder="e.g. GS1 notes, then a bit of TV&#10;&#10;Tip: paste several lines from WhatsApp like&#10;1:10-1:50 GS1 notes&#10;1:50-2:15 phone">${esc(e ? e.text : preset?.text || '')}</textarea>
     <div class="hint" id="hint"></div>
     <label class="f">Tags — optional, pick as many as fit</label>
     <div class="pick" id="pick">${names.map(n => `<button data-t="${esc(n)}" style="--c:${tagColor(n)}" class="${edit.tags.has(n) ? 'sel' : ''}">${esc(n)}</button>`).join('')}</div>
@@ -424,11 +469,11 @@ function openComposer(id, preset){
   };
   if ($('#tnow')) $('#tnow').onclick = () => { $('#te').value = toInput(nowInfo().m); renderSplit() };
   $('#ts').onchange = $('#te').onchange = renderSplit;
-  const flip = x => x == null ? x : x + 720 < DAY_END ? x + 720 : x - 720;
   const onText = () => {
     const txt = $('#tx').value;
-    let p = parseText(txt, edit.ref);
-    if (edit.flip) p = p.map(x => ({ ...x, s: flip(x.s), e: flip(x.e) }));
+    let p = parseText(txt, edit.ref, edit.lim);
+    const t0 = p.find(x => x.s != null);
+    if (edit.flip && t0) { const d = t0.s + 720 <= (edit.lim ?? DAY_END) ? 720 : -720; p = p.map(x => ({ ...x, s: x.s == null ? x.s : x.s + d, e: x.e == null ? x.e : x.e + d })) }
     edit.parsed = p;
     const timed = p.filter(x => x.s != null);
     if (p.length > 1 && timed.length) {
@@ -445,7 +490,7 @@ function openComposer(id, preset){
     renderSplit();
   };
   $('#tx').oninput = onText;
-  if (e) edit.touched = new Set(names); // editing: leave tags as they were
+  if (e || preset?.tags) edit.touched = new Set(names); // editing or a preset: leave tags as they are
   if ($('#cancel')) $('#cancel').onclick = closeSheet;
   if ($('#del')) $('#del').onclick = () => { if (confirm('Delete this entry?')) { Object.assign(E[id], { del: true, u: Date.now(), dirty: 1 }); saveE(); closeSheet(); render(); trySync() } };
   $('#save').onclick = saveEntry;
@@ -454,20 +499,20 @@ function openComposer(id, preset){
 }
 function saveEntry(){
   const txt = $('#tx').value.trim();
-  const p = edit.parsed || parseText(txt, edit.ref);
-  const base = { person: S.me, pname: S.name, day, u: Date.now(), dirty: 1, del: false };
+  const p = edit.parsed || parseText(txt, edit.ref, edit.lim);
+  const base = { person: S.me, pname: S.name, u: Date.now(), dirty: 1, del: false };
   if (!edit.id && p.length > 1 && p.some(x => x.s != null)) {
-    for (const x of p) { const id = uuid(); E[id] = { ...base, id, s: x.s ?? null, e: x.e ?? null, text: x.text, tags: autoTags(x.text) }; E[id].split = cleanSplit(E[id].tags, textSplit(x.text)) }
+    for (const x of p) { const id = uuid(); E[id] = { ...base, id, ...place(edit.day, x.s ?? null, x.e ?? null), text: x.text, tags: autoTags(x.text) }; E[id].split = cleanSplit(E[id].tags, textSplit(x.text)) }
     saveE(); closeSheet(); render(); toast(`Saved ${p.length} entries ✓`); trySync(); return;
   }
   let s = fromInput($('#ts').value), e = fromInput($('#te').value);
   if (s != null && e != null && e <= s) e += 1440; // ran past midnight
-  if (e != null && e > DAY_END) e = DAY_END;
+  if (edit.lim != null && s != null && s > edit.lim) { s -= 1440; if (e != null) e -= 1440 } // a start later than now on today = last night
   const text = p.length === 1 && p[0].s != null ? p[0].text : txt;
   if (!text && !edit.tags.size) return toast('Write a few words or pick a tag');
-  const id = edit.id || uuid();
-  E[id] = { ...(E[id] || {}), ...base, id, s, e, text, tags: [...edit.tags], split: cleanSplit([...edit.tags], edit.fixed) };
-  saveE(); closeSheet(); render(); toast('Saved ✓'); trySync();
+  const id = edit.id || uuid(), at = place(edit.day, s, e);
+  E[id] = { ...(E[id] || {}), ...base, id, ...at, text, tags: [...edit.tags], split: cleanSplit([...edit.tags], edit.fixed) };
+  saveE(); closeSheet(); render(); toast(at.day !== day && at.s != null ? `Saved to ${shortDay(at.day)}, ${fmt(at.s)} ✓` : 'Saved ✓'); trySync();
 }
 function closeSheet(){ $('#sh').classList.remove('open'); edit = null }
 $('#shbg').onclick = closeSheet;
@@ -611,6 +656,7 @@ async function doSync(){
       if (!g.since || x.updated_at > g.since) g.since = x.updated_at;
       if (x.person === S.me || E[x.id]?.dirty) continue;
       E[x.id] = { id: x.id, g: g.code, person: x.person, pname: x.pname, day: x.day, s: x.start_min, e: x.end_min, text: x.text, ...decTags(x.tags), del: x.deleted, u: Date.parse(x.updated_at) };
+      midnightDay(E[x.id]); // rows from a phone still on the old 4am day
       changed = true;
     }
   }
@@ -625,7 +671,7 @@ async function ntfy(msg){
   if (!r.ok) throw new Error('ntfy ' + r.status);
 }
 const appURL = () => location.href.split('#')[0].split('?')[0];
-const sleepMin = () => { const m = hm(S.sleep); return m < DAY_START ? m + 1440 : m };
+const sleepMin = () => { const m = hm(S.sleep); return m <= hm(S.wake) ? m + 1440 : m };
 let topping = null;
 function topUpReminders(){ return topping ||= doTopUp().finally(() => topping = null) }
 async function doTopUp(){
@@ -653,7 +699,7 @@ function download(name, text, type){ const a = document.createElement('a'); a.hr
 
 /* ---------- binding ---------- */
 function bind(){
-  $$('[data-new]').forEach(b => b.onclick = () => openComposer(null, b.dataset.s ? { s: +b.dataset.s, e: +b.dataset.e } : null));
+  $$('[data-new]').forEach(b => b.onclick = () => openComposer(null, b.dataset.s ? { s: +b.dataset.s, e: +b.dataset.e, ...('sleep' in b.dataset ? { text: 'Slept', tags: ['Sleep'] } : {}) } : null));
   $$('[data-id]').forEach(b => b.onclick = () => openComposer(b.dataset.id));
   $$('[data-go]').forEach(b => b.onclick = () => $(`nav [data-v="${b.dataset.go}"]`).click());
   const sh = $('#share'); if (sh) sh.onclick = async () => {
