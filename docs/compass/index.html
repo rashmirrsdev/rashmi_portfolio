@@ -138,12 +138,12 @@ function calLink(text,w){
   const d=w.date.replace(/-/g,'');let dates;
   if(w.time){const st=new Date(`${w.date}T${w.time}:00`),en=new Date(st.getTime()+w.dur*6e4),f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,'0')}${String(x.getDate()).padStart(2,'0')}T${String(x.getHours()).padStart(2,'0')}${String(x.getMinutes()).padStart(2,'0')}00`;dates=`${f(st)}/${f(en)}`}
   else dates=`${d}/${addDays(w.date,1).replace(/-/g,'')}`;
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(text)}&dates=${dates}&ctz=Asia/Kolkata`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(text)}&dates=${dates}&ctz=Asia/Kolkata${S.gcal?'&authuser='+encodeURIComponent(S.gcal):''}`;
 }
 function whenLabel(w){const t=today();const d=w.date===t?'Today':w.date===addDays(t,1)?'Tomorrow':new Date(w.date+'T12:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});return d+(w.time?' · '+w.time:'')}
 function captureCard(){
   const caps=docs('capture').map(d=>({id:d.id,...d.data})).filter(c=>c.status!=='done').sort((a,b)=>((a.when&&a.when.date)||'9')+(a.when&&a.when.time||'').localeCompare(((b.when&&b.when.date)||'9')+(b.when&&b.when.time||''))||(b.created||'').localeCompare(a.created||''));
-  return `<div class="card"><div class="title">On your mind</div>
+  return `<div class="card"><div class="title">On your mind</div>${!S.gcal&&caps.some(c=>c.when)?'<div class="muted" style="font-size:13px">Calendar opening the wrong account? Add your Google email in Settings → Calendar account.</div>':''}
   <div class="row" style="margin-top:6px;flex-wrap:nowrap"><textarea id="cap" class="grow" placeholder="Dictate anything: 'physio Friday 4:30', 'call bank', 'tired this week'…" style="min-height:48px;flex:1"></textarea><button class="btn" data-act="capsave">Add</button></div>
   ${caps.map(c=>`<div style="padding:10px 0;border-top:1px solid var(--line);margin-top:8px">
     <div class="row">${c.when?`<span class="badge b-fit">📅 ${esc(whenLabel(c.when))}</span>`:''}${c.type&&c.type!=='event'?`<span class="badge">${esc(c.type)}</span>`:''}</div>
@@ -380,6 +380,7 @@ function renderDay(){
 function renderSet(){
   $('#main').innerHTML=`<div class="card"><div class="title">Private code</div><div class="muted">Links this phone to your roles and progress. Same code on the laptop.</div><input id="space" value="${esc(S.space)}" placeholder="cmp-…" autocapitalize="off" autocorrect="off"></div>
   <div class="card"><div class="title">Hourly link (optional)</div><div class="muted">Your Hourly group code (hly-…) and your name as it appears there, to count study time.</div><input id="hourly" value="${esc(S.hourly)}" placeholder="hly-…" autocapitalize="off" style="margin:6px 0"><input id="hname" value="${esc(S.hname)}" placeholder="Your name in Hourly"></div>
+  <div class="card"><div class="title">Calendar account</div><div class="muted">The Google account whose calendar you use. "Add to calendar" will always open this one. It is kept only on this phone.</div><input id="gcal" type="email" value="${esc(S.gcal||'')}" placeholder="you@gmail.com" autocapitalize="off" style="margin-top:6px"></div>
   <button class="btn wide" data-act="saveset">Save</button>
   <div class="card muted">Daily search: about 6:30 am IST. Roles you shortlist get a cover letter and a fit note in the evening pass. Notifications come through the ntfy app.</div>`;
 }
@@ -417,7 +418,7 @@ document.addEventListener('click',async e=>{
   if(a==='capcal'){const c=get(b.dataset.x);put(b.dataset.x,'capture',{cal:true});window.open(calLink(c.text,c.when),'_blank');return render()}
   if(a==='capdone'){put(b.dataset.x,'capture',{status:'done'});return render()}
   if(a==='inboxdone'){put(b.dataset.x,'inbox',{status:'done'});return render()}
-  if(a==='saveset'){S.space=$('#space').value.trim();S.hourly=$('#hourly').value.trim();S.hname=$('#hname').value.trim();S.since=null;save();toast('Saved');sync();loadHourly();tab='jobs';return render()}
+  if(a==='saveset'){S.space=$('#space').value.trim();S.hourly=$('#hourly').value.trim();S.hname=$('#hname').value.trim();S.gcal=$('#gcal').value.trim();S.since=null;save();toast('Saved');sync();loadHourly();tab='jobs';return render()}
 });
 document.addEventListener('input',e=>{if(e.target.id==='myans'&&rev){rev.draft=e.target.value;clearTimeout(e.target.k);e.target.k=setTimeout(keepRev,500)}const id=e.target.dataset.note;if(id){clearTimeout(e.target.t);e.target.t=setTimeout(()=>put(id,'job',{my_notes:e.target.value}),800)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
