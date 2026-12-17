@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Compass">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f6f5f1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Compass</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e6e4de;--accent:#2f5bd3;--accent-soft:#e8eefc;
+--good:#1f8a4c;--good-soft:#e3f4ea;--warn:#b7770b;--warn-soft:#fbf1dc;--bad:#c43c3c;--bad-soft:#fbe7e7;--chip:#efeee9}
+@media (prefers-color-scheme:dark){:root{--bg:#121214;--card:#1c1c1f;--ink:#ececef;--muted:#9c9ca3;--line:#2d2d32;--accent:#7d9cf0;--accent-soft:#232a40;
+--good:#5cc98a;--good-soft:#1c3025;--warn:#e6b04a;--warn-soft:#3a3020;--bad:#ec7b7b;--bad-soft:#3a2223;--chip:#26262a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{overflow-x:hidden;max-width:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:22px;display:flex;justify-content:space-between;align-items:center}
+main{padding:12px 16px calc(env(safe-area-inset-bottom) + 90px);max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;padding:10px 0 8px;font-size:12px;color:var(--muted)}
+nav button b{display:block;font-size:20px;line-height:1.1}
+nav button.on{color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0;scrollbar-width:none}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:99px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.badge{font-size:12px;border-radius:99px;padding:2px 8px;background:var(--chip);color:var(--muted);white-space:nowrap}
+.b-remote{background:var(--good-soft);color:var(--good)}.b-verify{background:var(--warn-soft);color:var(--warn)}
+.b-reloc{background:var(--bad-soft);color:var(--bad)}.b-fit{background:var(--accent-soft);color:var(--accent)}
+.title{font-weight:650;font-size:17px;margin:6px 0 2px;overflow-wrap:anywhere}
+.card,.muted{overflow-wrap:anywhere}
+.muted{color:var(--muted);font-size:14px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:10px;padding:9px 14px;font-size:15px}
+.btn.ghost{background:transparent;color:var(--accent)}.btn.plain{background:var(--chip);border-color:var(--line);color:var(--ink)}
+.btn.wide{width:100%;padding:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+textarea,input{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:90px}
+.gap{border-left:3px solid var(--warn);padding:4px 10px;margin-top:8px;font-size:14px;background:var(--warn-soft);border-radius:0 8px 8px 0}
+details summary{color:var(--accent);font-size:14px;margin-top:8px}
+.big{font-size:30px;font-weight:700}
+.bar{height:7px;background:var(--chip);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--good)}
+.q{font-size:19px;font-weight:600;line-height:1.35}
+.ans{white-space:pre-wrap;background:var(--accent-soft);border-radius:10px;padding:12px;margin-top:10px;font-size:15px}
+.grade{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.grade button{border:0;border-radius:10px;padding:12px 4px;font-size:14px;font-weight:600}
+.g0{background:var(--bad-soft);color:var(--bad)}.g1{background:var(--warn-soft);color:var(--warn)}.g2{background:var(--good-soft);color:var(--good)}.g3{background:var(--accent-soft);color:var(--accent)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:110px;margin-top:10px}
+.days div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--muted)}
+.days span{width:100%;border-radius:6px 6px 0 0;background:var(--good);min-height:2px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:9;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+.sync{font-size:12px;color:var(--muted);font-weight:400}
+</style>
+</head>
+<body>
+<header><h1><span id="htitle">Compass</span><span class="sync" id="sync"></span></h1></header>
+<main id="main"></main>
+<nav>
+  <button data-tab="jobs"><b>💼</b>Jobs</button>
+  <button data-tab="learn"><b>🧠</b>Learn</button>
+  <button data-tab="day"><b>📈</b>Progress</button>
+  <button data-tab="set"><b>⚙︎</b>Settings</button>
+</nav>
+<div class="toast" id="toast"></div>
+<script>
+const SUPA_URL='https://niltxgliqvwfsdczpxzo.supabase.co', SUPA_KEY='sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
+const LS='compass.v1', NEW_PER_DAY=5, DAILY_MIN=30;
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+let S=load(), Q=[], tab=S.tab||'jobs', jf=S.jf||'new', bucket=S.bucket||'jobs', rev=null;
+
+function load(){try{return Object.assign({space:'',hourly:'',hname:'',docs:{},since:null,pending:[]},JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){return{space:'',hourly:'',hname:'',docs:{},since:null,pending:[]}}}
+function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2400)}
+const docs=k=>Object.values(S.docs).filter(d=>d.kind===k&&!d.deleted);
+const get=id=>S.docs[id]?.data||{};
+
+function put(id,kind,patch){
+  const d=S.docs[id]||{id,kind,data:{}};d.kind=kind;d.data={...d.data,...patch};d.deleted=false;S.docs[id]=d;
+  S.pending=S.pending.filter(p=>p.id!==id).concat([{id,kind,data:d.data}]);save();queueSync();
+}
+let st;function queueSync(){clearTimeout(st);st=setTimeout(sync,600)}
+async function rpc(name,body){const r=await fetch(`${SUPA_URL}/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function sync(){
+  if(!S.space)return;const sending=S.pending.slice();$('#sync').textContent='syncing…';
+  try{const rows=await rpc('compass_sync',{p_space:S.space,p_since:S.since,p_upserts:sending});
+    S.pending=S.pending.filter(p=>!sending.includes(p));
+    for(const r of rows){if(S.pending.some(p=>p.id===r.id))continue;S.docs[r.id]={id:r.id,kind:r.kind,data:r.data,deleted:r.deleted};if(!S.since||r.updated_at>S.since)S.since=r.updated_at}
+    save();$('#sync').textContent='synced';render();
+  }catch(e){$('#sync').textContent='offline';}
+}
+
+/* ---------------- JOBS ---------------- */
+const MODE={remote:['Remote · India OK','b-remote'],verify:['Remote · check India','b-verify'],hybrid:['Mumbai hybrid',''],mumbai_unclear:['Mumbai',''],india_office:['India office',''],relocate:['Relocation','b-reloc'],pasted:['Added by you','']};
+const STATUS=[['new','To review'],['shortlist','Shortlist'],['laptop','For laptop'],['applied','Applied'],['interview','Interview'],['skipped','Skipped']];
+function jobs(){return docs('job').map(d=>({id:d.id,...d.data})).filter(j=>(bucket==='ai')===(j.fit==='ai_contract'))}
+function renderJobs(){
+  const all=jobs(),n=s=>all.filter(j=>(j.status||'new')===s).length;
+  let h=`<div class="chips">${[['jobs','Full-time'],['ai','AI contracts']].map(([k,l])=>`<button class="chip ${bucket===k?'on':''}" data-bucket="${k}">${l}</button>`).join('')}</div>
+  <div class="chips">${STATUS.map(([k,l])=>`<button class="chip ${jf===k?'on':''}" data-jf="${k}">${l} ${n(k)||''}</button>`).join('')}</div>`;
+  const list=all.filter(j=>(j.status||'new')===jf).sort((a,b)=>(b.score||0)-(a.score||0)||(b.first_seen||'').localeCompare(a.first_seen||''));
+  if(jf==='new')h+=`<div class="card row"><input id="paste" placeholder="Paste a job link you found…" style="flex:1"><button class="btn" data-act="addlink">Add</button></div>`;
+  h+=list.length?list.map(jobCard).join(''):`<div class="empty">${S.space?'Nothing here.':'Add your private code in Settings to load your roles.'}</div>`;
+  $('#main').innerHTML=h;
+}
+function jobCard(j){
+  const [ml,mc]=MODE[j.mode]||[j.mode||'',''],s=j.status||'new',st=s==='new'||s==='shortlist';
+  const btn=(a,l,c='plain')=>`<button class="btn ${c}" data-act="${a}" data-id="${j.id}">${l}</button>`;
+  let acts='';
+  if(s==='new')acts=btn('shortlist','★ Shortlist','')+btn('skip','Skip')+btn('open','Open ↗','ghost');
+  if(s==='shortlist'||s==='laptop')acts=btn('open','Open & apply ↗','')+btn('applied','✓ Applied')+(s!=='laptop'?btn('laptop','💻 Queue for laptop'):'')+btn('focus','🧠 Prep for this')+btn('skip','Skip');
+  if(s==='applied')acts=btn('interview','🎯 Got interview','')+btn('rejected','Closed')+btn('open','Posting ↗','ghost');
+  if(s==='interview')acts=btn('focus','🧠 Prep for this','')+btn('rejected','Closed')+btn('open','Posting ↗','ghost');
+  if(s==='skipped')acts=btn('restore','Restore');
+  return `<div class="card"><div class="row"><span class="badge ${mc}">${esc(ml)}</span><span class="badge b-fit">${esc(j.fit||'')}</span>${j.salary?`<span class="badge">${esc(j.salary)}</span>`:''}${j.years&&+j.years<=15?`<span class="badge">≤${esc(j.years)} yrs</span>`:''}</div>
+  <div class="title">${esc(j.title)}</div><div class="muted">${esc(j.company)} · ${esc(j.location||'')}${j.first_seen?' · '+esc(j.first_seen):''}</div>
+  ${j.why?`<div style="margin-top:8px;font-size:15px">${esc(j.why)}</div>`:`<div class="muted" style="margin-top:6px">${esc(j.reasons||'')}</div>`}
+  ${j.gap?`<div class="gap">${esc(j.gap)}</div>`:''}
+  ${j.letter?`<button class="btn ghost" style="margin-top:8px" data-act="letter" data-id="${j.id}">📋 Copy cover letter</button>`:''}
+  ${j.summary?`<details><summary>Posting summary</summary><div class="muted" style="margin-top:6px">${esc(j.summary)}</div></details>`:''}
+  ${j.skip_reason?`<div class="muted">Skipped: ${esc(j.skip_reason)}</div>`:''}
+  <div class="acts">${acts}</div>
+  ${s!=='new'?`<textarea data-note="${j.id}" placeholder="Notes (dates, contacts, what they asked)…" style="min-height:44px;margin-top:8px">${esc(j.my_notes||'')}</textarea>`:''}</div>`;
+}
+const SKIPS=['Not remote','Too senior','Too junior','Not my field','Pay too low','Company','Other'];
+async function jobAct(a,id){
+  const j=get(id);
+  if(a==='open'){window.open(j.url,'_blank');return}
+  if(a==='letter'){await navigator.clipboard.writeText(j.letter);toast('Cover letter copied');return}
+  if(a==='shortlist'){put(id,'job',{status:'shortlist'});toast('Shortlisted — Claude will write a cover letter tonight')}
+  if(a==='laptop'){put(id,'job',{status:'laptop'});toast('Queued: /job-apply on the laptop will fill the form')}
+  if(a==='applied'){put(id,'job',{status:'applied',applied_on:today()});toast('Marked applied')}
+  if(a==='interview'){put(id,'job',{status:'interview',interview_on:today()});put('set:focus','setting',{job:id});toast('Interview mode on — Learn now prepares for this role')}
+  if(a==='rejected')put(id,'job',{status:'closed'});
+  if(a==='restore')put(id,'job',{status:'new',skip_reason:''});
+  if(a==='focus'){put('set:focus','setting',{job:id});tab='learn';toast('Learn is now weighted to this role')}
+  if(a==='skip'){const r=prompt('Why skip? (helps the search learn)\n'+SKIPS.map((s,i)=>`${i+1}. ${s}`).join('\n'),'');if(r===null)return;
+    put(id,'job',{status:'skipped',skip_reason:SKIPS[+r-1]||r||'—'})}
+  if(a==='addlink'){const u=$('#paste').value.trim();if(!/^https?:\/\//.test(u))return toast('Paste a full link');
+    let host='';try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){}
+    put('job:p'+Date.now().toString(36),'job',{url:u,title:'Pasted role — details tonight',company:host,mode:'pasted',fit:'core',score:20,status:'shortlist',first_seen:today(),source:'pasted'});toast('Added to Shortlist')}
+  render();
+}
+
+/* ---------------- LEARN ---------------- */
+const TOPICS={greeks:'Greeks',bs:'Black-Scholes / 76',vol:'Vol & strategies',var:'VaR / ES / stress',prob:'Probability',commod:'Commodities',crypto:'Crypto & margin',hedge:'Hedging',stats:'Stats & models',story:'Stories & AI'};
+const KEYS={greeks:/greek|option|gamma|vega|delta|derivativ/i,bs:/black|option|pricing|derivativ/i,vol:/volatil|skew|smile|option/i,var:/\bvar\b|value at risk|expected shortfall|stress|market risk/i,
+prob:/probab|statistic|quantitative/i,commod:/commodit|energy|oil|metal|power|gas|futures/i,crypto:/crypto|perpetual|margin|leverage|liquidat|exchange|digital asset/i,hedge:/hedg/i,stats:/regress|python|time series|model|statistic|machine learning/i,story:/\bai\b|llm|automation|stakeholder/i};
+function questions(){return Q.concat(docs('question').map(d=>({id:d.id,...d.data})))}
+function focusJob(){const f=get('set:focus').job;return f&&S.docs[f]?{id:f,...get(f)}:null}
+function weights(){const j=focusJob();if(!j)return null;const t=`${j.title} ${j.summary||''} ${j.reasons||''}`;const w={};for(const k in KEYS)w[k]=KEYS[k].test(t)?3:1;w.story=Math.max(w.story,2);return w}
+function queue(){
+  const t=today(),w=weights(),qs=questions();let due=[],fresh=[];
+  for(const q of qs){const r=get('rev:'+q.id);if(!r.due)fresh.push(q);else if(r.due<=t)due.push(q)}
+  const wt=q=>(w?w[q.topic]||1:1)+(q.src==='interview'?1.5:q.src==='resume'?1:0);
+  due.sort((a,b)=>wt(b)-wt(a));fresh.sort((a,b)=>wt(b)-wt(a));
+  const introduced=docs('review').filter(d=>d.data.first===t).length;
+  return {due,fresh:fresh.slice(0,Math.max(0,NEW_PER_DAY-introduced)),all:qs};
+}
+function solid(q){return (get('rev:'+q.id).ivl||0)>=7}
+function renderLearn(){
+  const {due,fresh,all}=queue(),j=focusJob(),n=due.length+fresh.length;
+  const plan=(get('set:plan').days||[]).find(d=>d.date===today());
+  let h='';
+  if(j)h+=`<div class="card" style="border-color:var(--accent)"><div class="muted">${j.status==='interview'?'🎯 Interview mode':'🧠 Role focus'}</div><div class="title">${esc(j.title)} · ${esc(j.company)}</div><div class="muted">Questions are weighted to what this role asks for.</div><div class="acts"><button class="btn plain" data-act="unfocus">Back to basics</button></div></div>`;
+  else h+=`<div class="card"><div class="muted">Mode</div><div class="title">Basics — the questions behind your resume</div><div class="muted">Pick a role with “Prep for this” to switch.</div></div>`;
+  if(plan)h+=`<div class="card"><div class="muted">Today's topic</div><div class="title">${esc(plan.focus)}</div></div>`;
+  h+=`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="big">${n}</div><div class="muted">to revise today (${due.length} due, ${fresh.length} new)</div></div>
+  <button class="btn" data-act="start" ${n?'':'disabled'}>${n?'Start':'All done ✓'}</button></div></div>`;
+  h+=`<div class="card"><div class="title">Study with Claude (voice)</div><div class="muted">Copies a ready prompt with today's topic and your weak spots, then opens Claude. Talk your answers using the mic on the keyboard.</div>
+  <div class="acts"><button class="btn" data-act="claude">Copy prompt & open Claude</button><button class="btn plain" data-act="import">Paste session result</button></div></div>`;
+  h+=`<div class="card"><div class="title" style="margin-bottom:8px">Solid answers (reviewed well at a 7+ day gap)</div>${Object.entries(TOPICS).map(([k,l])=>{const qs=all.filter(q=>q.topic===k);if(!qs.length)return'';const s=qs.filter(solid).length;
+    return `<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${l}</span><span class="muted">${s}/${qs.length}</span></div><div class="bar"><i style="width:${100*s/qs.length}%"></i></div></div>`}).join('')}</div>`;
+  $('#main').innerHTML=h;
+}
+function renderReview(){
+  const q=rev.list[rev.i];if(!q){rev=null;toast('Session done — well done!');return render()}
+  $('#main').innerHTML=`<div class="muted">${rev.i+1} / ${rev.list.length} · ${esc(TOPICS[q.topic]||q.topic)}${q.src==='interview'?' · asked in a past interview':q.src==='resume'?' · on your resume':''}</div>
+  <div class="card"><div class="q">${esc(q.q)}</div>
+  <textarea id="myans" placeholder="Say it out loud, or tap the 🎤 on the keyboard and dictate…" style="margin-top:12px">${esc(rev.draft||'')}</textarea>
+  ${rev.shown?`<div class="ans">${esc(q.a)}</div><div class="muted" style="margin-top:10px">How well did you know it?</div>
+  <div class="grade"><button class="g0" data-g="0">Didn't know</button><button class="g1" data-g="1">Shaky</button><button class="g2" data-g="2">Got it</button><button class="g3" data-g="3">Easy</button></div>`
+  :`<button class="btn wide" style="margin-top:12px" data-act="reveal">Show model answer</button>`}</div>
+  <button class="btn plain" data-act="stop">Stop for now</button>`;
+}
+function grade(g){
+  const q=rev.list[rev.i],id='rev:'+q.id,r=get(id),t=today();let ease=r.ease||2.5,ivl=r.ivl||0,reps=r.reps||0,lapses=r.lapses||0;
+  if(g===0){ivl=0;reps=0;lapses++;ease=Math.max(1.3,ease-.2)}
+  else{if(g===1){ivl=Math.max(1,Math.round(ivl*1.2));ease=Math.max(1.3,ease-.15)}
+    else{ivl=reps===0?(g===3?3:1):reps===1?(g===3?6:3):Math.round(ivl*ease*(g===3?1.3:1));if(g===3)ease+=.1}reps++}
+  const hist=(r.hist||[]).concat([[t,g,($('#myans')?.value||'').slice(0,800)]]).slice(-20);
+  put(id,'review',{q:q.id,due:addDays(t,ivl),ivl,ease,reps,lapses,first:r.first||t,last:t,hist});
+  if(g===0)rev.list.push(q);
+  rev.i++;rev.shown=false;rev.draft='';renderReview();
+}
+function claudePrompt(){
+  const {all}=queue(),weak=all.filter(q=>(get('rev:'+q.id).lapses||0)>0||(get('rev:'+q.id).hist||[]).slice(-1)[0]?.[1]<2).slice(0,6);
+  const j=focusJob(),plan=(get('set:plan').days||[]).find(d=>d.date===today());
+  const P=get('set:profile');
+  return `You are my quantitative risk tutor and interview coach. About me: ${P.about||'(add profile)'}
+
+${P.rules||''}
+
+Today's focus: ${j?`preparing for "${j.title}" at ${j.company}. Posting summary: ${(j.summary||'').slice(0,500)}`:plan?plan.focus:'my weakest basics'}
+My weak spots to probe: ${weak.map(q=>'• '+q.q).join(' ')||'none recorded yet'}
+
+When I say "save", reply with ONLY a JSON code block in this exact shape so I can paste it into my app:
+{"compass_session":{"date":"${today()}","topic":"...","score":7,"summary":"2 lines","weak":["..."],"new_questions":[{"topic":"greeks|bs|vol|var|prob|commod|crypto|hedge|stats|story","q":"...","a":"model answer, 3-5 lines"}]}}
+Start now with the first question.`;
+}
+function importSession(){
+  const txt=prompt('Paste the JSON block Claude gave you:');if(!txt)return;
+  try{const m=txt.match(/\{[\s\S]*\}/);const o=JSON.parse(m[0]).compass_session;if(!o)throw 0;
+    const sid='ses:'+Date.now().toString(36);put(sid,'session',{date:o.date||today(),topic:o.topic,score:o.score,summary:o.summary,weak:o.weak||[]});
+    (o.new_questions||[]).forEach((q,i)=>q.q&&q.a&&put('q-c'+Date.now().toString(36)+i,'question',{topic:q.topic||'stats',src:'session',q:q.q,a:q.a}));
+    toast(`Saved session + ${(o.new_questions||[]).length} new question(s)`);render();
+  }catch(e){toast("Couldn't read that — copy the whole JSON block")}
+}
+
+/* ---------------- PROGRESS ---------------- */
+let hourlyCache=null;
+async function loadHourly(){
+  if(!S.hourly)return null;
+  try{const rows=await rpc('hourly_sync',{p_couple:S.hourly,p_since:null,p_upserts:[]});hourlyCache=rows.filter(r=>!r.deleted);render()}catch(e){hourlyCache=[]}
+}
+function minutesFor(rows,day,re){let m=0;for(const r of rows){if(r.day!==day||(S.hname&&r.pname!==S.hname))continue;
+  const tags=r.tags||[],dur=Math.max(0,Math.min(r.end_min??0,1440)-(r.start_min??0));
+  const split=tags.filter(t=>t.includes('|'));
+  if(split.length){for(const t of split){const[n,v]=t.split('|');if(re.test(n))m+=+v||0}}
+  else if(tags.some(t=>re.test(t))||re.test(r.text||'')){m+=tags.length>1?dur/tags.length:dur}}return Math.round(m)}
+function renderDay(){
+  const t=today(),days=[...Array(7)].map((_,i)=>addDays(t,i-6));
+  const revs=docs('review').flatMap(d=>(d.data.hist||[]).map(h=>h[0]));
+  const study=/study|learn|prep|interview|revis|quant|tutor/i,job=/job|apply|application|career/i;
+  const rows=hourlyCache||[];
+  const sm=days.map(d=>minutesFor(rows,d,study)),jm=days.map(d=>minutesFor(rows,d,job)),rc=days.map(d=>revs.filter(x=>x===d).length);
+  let streak=0;for(let i=6;i>=0;i--){if(sm[i]>=DAILY_MIN||rc[i]>=5)streak++;else if(i<6)break}
+  const max=Math.max(DAILY_MIN,...sm);
+  const js=docs('job').map(d=>d.data),applied7=js.filter(j=>j.applied_on&&j.applied_on>=days[0]).length;
+  let h=`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="big">${streak}🔥</div><div class="muted">day streak (30 min study or 5 revisions)</div></div>
+  <div style="text-align:right"><div class="big">${applied7}</div><div class="muted">applied this week</div></div></div></div>`;
+  h+=`<div class="card"><div class="title">Study minutes (from Hourly)</div>${S.hourly?'':'<div class="muted">Add your Hourly code in Settings to see this.</div>'}
+  <div class="days">${days.map((d,i)=>`<div><span style="height:${100*sm[i]/max}%;${sm[i]<DAILY_MIN?'background:var(--warn)':''}"></span>${sm[i]}m<br>${'SMTWTFS'[new Date(d+'T00:00:00').getDay()]}</div>`).join('')}</div>
+  <div class="muted" style="margin-top:6px">Target ${DAILY_MIN} min/day · job-hunt time this week: ${jm.reduce((a,b)=>a+b,0)} min · questions revised: ${rc.reduce((a,b)=>a+b,0)}</div></div>`;
+  const ses=docs('session').map(d=>d.data).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,6);
+  h+=`<div class="card"><div class="title">Recent Claude sessions</div>${ses.map(s=>`<div style="margin:8px 0"><b>${esc(s.score??'')}/10</b> · ${esc(s.topic||'')} <span class="muted">${esc(s.date||'')}</span><div class="muted">${esc(s.summary||'')}</div></div>`).join('')||'<div class="muted">None yet.</div>'}</div>`;
+  $('#main').innerHTML=h;
+}
+
+/* ---------------- SETTINGS ---------------- */
+function renderSet(){
+  $('#main').innerHTML=`<div class="card"><div class="title">Private code</div><div class="muted">Links this phone to your roles and progress. Same code on the laptop.</div><input id="space" value="${esc(S.space)}" placeholder="cmp-…" autocapitalize="off" autocorrect="off"></div>
+  <div class="card"><div class="title">Hourly link (optional)</div><div class="muted">Your Hourly group code (hly-…) and your name as it appears there, to count study time.</div><input id="hourly" value="${esc(S.hourly)}" placeholder="hly-…" autocapitalize="off" style="margin:6px 0"><input id="hname" value="${esc(S.hname)}" placeholder="Your name in Hourly"></div>
+  <button class="btn wide" data-act="saveset">Save</button>
+  <div class="card muted">Daily search: about 6:30 am IST. Roles you shortlist get a cover letter and a fit note in the evening pass. Notifications come through the ntfy app.</div>`;
+}
+
+/* ---------------- WIRING ---------------- */
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  $('#htitle').textContent={jobs:'Jobs',learn:'Learn',day:'Progress',set:'Settings'}[tab];
+  if(tab==='learn'&&rev)return renderReview();
+  ({jobs:renderJobs,learn:renderLearn,day:renderDay,set:renderSet})[tab]();
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tab){tab=b.dataset.tab;S.tab=tab;save();rev=null;if(tab==='day')loadHourly();return render()}
+  if(b.dataset.jf){jf=b.dataset.jf;S.jf=jf;save();return render()}
+  if(b.dataset.bucket){bucket=b.dataset.bucket;S.bucket=bucket;save();return render()}
+  if(b.dataset.g){return grade(+b.dataset.g)}
+  const a=b.dataset.act;if(!a)return;
+  if(b.dataset.id||a==='addlink')return jobAct(a,b.dataset.id);
+  if(a==='start'){const {due,fresh}=queue();rev={list:due.concat(fresh),i:0,shown:false};return renderReview()}
+  if(a==='reveal'){rev.draft=$('#myans').value;rev.shown=true;return renderReview()}
+  if(a==='stop'){rev=null;return render()}
+  if(a==='unfocus'){put('set:focus','setting',{job:''});return render()}
+  if(a==='claude'){try{await navigator.clipboard.writeText(claudePrompt());toast('Prompt copied — paste it in Claude')}catch(err){}setTimeout(()=>location.href='https://claude.ai/new',600);return}
+  if(a==='import')return importSession();
+  if(a==='saveset'){S.space=$('#space').value.trim();S.hourly=$('#hourly').value.trim();S.hname=$('#hname').value.trim();S.since=null;save();toast('Saved');sync();loadHourly();tab='jobs';return render()}
+});
+document.addEventListener('input',e=>{const id=e.target.dataset.note;if(id){clearTimeout(e.target.t);e.target.t=setTimeout(()=>put(id,'job',{my_notes:e.target.value}),800)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+render();sync();
+</script>
+</body>
+</html>
