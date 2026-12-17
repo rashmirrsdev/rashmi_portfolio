@@ -60,6 +60,9 @@ details summary{color:var(--accent);font-size:14px;margin-top:8px}
 .ans{white-space:pre-wrap;background:var(--accent-soft);border-radius:10px;padding:12px;margin-top:10px;font-size:15px}
 .grade{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .grade button{border:0;border-radius:10px;padding:12px 4px;font-size:14px;font-weight:600}
+.pts{margin-top:10px;font-size:15px}.pts div{padding:3px 0}.ok{color:var(--good)}.miss{color:var(--bad)}
+.grade button.sug{outline:3px solid var(--ink);outline-offset:-3px}
+.fbk{border-left:3px solid var(--accent);padding:6px 10px;margin-top:8px;background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:14px}
 .g0{background:var(--bad-soft);color:var(--bad)}.g1{background:var(--warn-soft);color:var(--warn)}.g2{background:var(--good-soft);color:var(--good)}.g3{background:var(--accent-soft);color:var(--accent)}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:110px;margin-top:10px}
 .days div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--muted)}
@@ -209,7 +212,7 @@ function weights(){const j=focusJob();if(!j)return null;const t=`${j.title} ${j.
 function queue(){
   const t=today(),w=weights(),qs=questions();let due=[],fresh=[];
   for(const q of qs){const r=get('rev:'+q.id);if(!r.due)fresh.push(q);else if(r.due<=t)due.push(q)}
-  const wt=q=>(w?w[q.topic]||1:1)+(q.src==='interview'?1.5:q.src==='resume'?1:0);
+  const wt=q=>(w?w[q.topic]||1:1)+(q.src==='gap'?3:q.src==='interview'?1.5:q.src==='resume'?1:0);
   due.sort((a,b)=>wt(b)-wt(a));fresh.sort((a,b)=>wt(b)-wt(a));
   const introduced=docs('review').filter(d=>d.data.first===t).length;
   return {due,fresh:fresh.slice(0,Math.max(0,NEW_PER_DAY-introduced)),all:qs};
@@ -221,6 +224,11 @@ function renderLearn(){
   let h='';
   if(j)h+=`<div class="card" style="border-color:var(--accent)"><div class="muted">${j.status==='interview'?'🎯 Interview mode':'🧠 Role focus'}</div><div class="title">${esc(j.title)} · ${esc(j.company)}</div><div class="muted">Questions are weighted to what this role asks for.</div><div class="acts"><button class="btn plain" data-act="unfocus">Back to basics</button></div></div>`;
   else h+=`<div class="card"><div class="muted">Mode</div><div class="title">Basics — the questions behind your resume</div><div class="muted">Pick a role with “Prep for this” to switch.</div></div>`;
+  const lv=get('set:learn_level'),fbs=docs('review').filter(d=>d.data.fb&&!d.data.fb.seen).sort((a,b)=>(b.data.fb.date||'').localeCompare(a.data.fb.date||''));
+  if(fbs.length)h+=`<div class="card"><div class="title">📝 Claude checked your answers</div>${fbs.slice(0,6).map(d=>{const f=d.data.fb,qq=questions().find(x=>x.id===d.data.q)||{};
+    return `<div style="margin-top:10px"><div class="muted">${esc(TOPICS[qq.topic]||'')} · ${esc(f.score!=null?f.score+'/10':'')}</div><div style="font-weight:600">${esc(qq.q||'')}</div>${f.wrong?`<div class="fbk">${esc(f.wrong)}${f.tip?'<br><b>Fix:</b> '+esc(f.tip):''}</div>`:''}</div>`}).join('')}
+    <div class="acts"><button class="btn plain" data-act="fbseen">Got it</button></div></div>`;
+  if(lv.text)h+=`<div class="card"><div class="muted">Where you stand${lv.date?' · '+esc(lv.date):''}</div><div style="margin-top:4px">${esc(lv.text)}</div></div>`;
   if(plan)h+=`<div class="card"><div class="muted">Today's topic</div><div class="title">${esc(plan.focus)}</div></div>`;
   h+=`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="big">${n}</div><div class="muted">to revise today (${due.length} due, ${fresh.length} new)</div></div>
   <button class="btn" data-act="start" ${n?'':'disabled'}>${n?'Start':'All done ✓'}</button></div></div>`;
@@ -230,14 +238,23 @@ function renderLearn(){
     return `<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${l}</span><span class="muted">${s}/${qs.length}</span></div><div class="bar"><i style="width:${100*s/qs.length}%"></i></div></div>`}).join('')}</div>`;
   $('#main').innerHTML=h;
 }
+function cover(q,txt){const ps=q.points||[];if(!ps.length||!txt.trim())return null;const t=txt.replace(/[·]/g,' ');
+  const res=ps.map(([l,re])=>{let ok=false;try{ok=new RegExp(re,'i').test(t)}catch(e){}return [l,ok]});const k=res.filter(x=>x[1]).length;
+  return {res,k,n:res.length,sug:k/res.length<.35?0:k/res.length<.65?1:k/res.length<.9?2:3}}
 function renderReview(){
   const q=rev.list[rev.i];if(!q){rev=null;toast('Session done — well done!');return render()}
   $('#main').innerHTML=`<div class="muted">${rev.i+1} / ${rev.list.length} · ${esc(TOPICS[q.topic]||q.topic)}${q.src==='interview'?' · asked in a past interview':q.src==='resume'?' · on your resume':''}</div>
   <div class="card"><div class="q">${esc(q.q)}</div>
   <textarea id="myans" placeholder="Say it out loud, or tap the 🎤 on the keyboard and dictate…" style="margin-top:12px">${esc(rev.draft||'')}</textarea>
-  ${rev.shown?`<div class="ans">${esc(q.a)}</div><div class="muted" style="margin-top:10px">How well did you know it?</div>
-  <div class="grade"><button class="g0" data-g="0">Didn't know</button><button class="g1" data-g="1">Shaky</button><button class="g2" data-g="2">Got it</button><button class="g3" data-g="3">Easy</button></div>`
-  :`<button class="btn wide" style="margin-top:12px" data-act="reveal">Show model answer</button>`}</div>
+  ${rev.shown?(()=>{const c=cover(q,rev.draft||''),fb=get('rev:'+q.id).fb,G=['Didn\'t know','Shaky','Got it','Easy'];
+   return `${c?`<div class="pts"><b>You covered ${c.k} of ${c.n} key points</b>${c.res.map(([l,ok])=>`<div class="${ok?'ok':'miss'}">${ok?'✓':'✗'} ${esc(l)}</div>`).join('')}</div>`
+     :`<div class="muted" style="margin-top:10px">Type or dictate an answer next time and I'll check it point by point.</div>`}
+   ${fb&&fb.wrong?`<div class="fbk"><b>Last time (Claude):</b> ${esc(fb.wrong)}${fb.tip?' — '+esc(fb.tip):''}</div>`:''}
+   <details ${c?'':'open'}><summary>Model answer</summary><div class="ans">${esc(q.a)}</div></details>
+   ${c?`<button class="btn ghost" style="margin-top:10px" data-act="askclaude">🔍 Explain my mistakes (Claude)</button>`:''}
+   <div class="muted" style="margin-top:10px">How well did you know it?${c?' (suggested: outlined)':''}</div>
+   <div class="grade">${G.map((g,i)=>`<button class="g${i} ${c&&c.sug===i?'sug':''}" data-g="${i}">${g}</button>`).join('')}</div>`})()
+  :`<button class="btn wide" style="margin-top:12px" data-act="reveal">Check my answer</button>`}</div>
   <button class="btn plain" data-act="stop">Stop for now</button>`;
 }
 function grade(g){
@@ -245,8 +262,9 @@ function grade(g){
   if(g===0){ivl=0;reps=0;lapses++;ease=Math.max(1.3,ease-.2)}
   else{if(g===1){ivl=Math.max(1,Math.round(ivl*1.2));ease=Math.max(1.3,ease-.15)}
     else{ivl=reps===0?(g===3?3:1):reps===1?(g===3?6:3):Math.round(ivl*ease*(g===3?1.3:1));if(g===3)ease+=.1}reps++}
-  const hist=(r.hist||[]).concat([[t,g,($('#myans')?.value||'').slice(0,800)]]).slice(-20);
-  put(id,'review',{q:q.id,due:addDays(t,ivl),ivl,ease,reps,lapses,first:r.first||t,last:t,hist});
+  const txt=$('#myans')?.value||rev.draft||'',c=cover(q,txt);
+  const hist=(r.hist||[]).concat([[t,g,txt.slice(0,800),c?c.res.filter(x=>!x[1]).map(x=>x[0]):null]]).slice(-20);
+  put(id,'review',{q:q.id,due:addDays(t,ivl),ivl,ease,reps,lapses,first:r.first||t,last:t,hist,...(txt.trim()?{graded:false}:{})});
   if(g===0)rev.list.push(q);
   rev.i++;rev.shown=false;rev.draft='';renderReview();
 }
@@ -330,6 +348,10 @@ document.addEventListener('click',async e=>{
   if(a==='fbsave'){const t=$('#fbtext').value.trim();if(!t)return;put('fb:'+Date.now().toString(36),'feedback',{text:t,date:today(),status:'new'});toast('Saved — applied in tonight\'s search pass');return render()}
   if(a==='start'){const {due,fresh}=queue();rev={list:due.concat(fresh),i:0,shown:false};return renderReview()}
   if(a==='reveal'){rev.draft=$('#myans').value;rev.shown=true;return renderReview()}
+  if(a==='askclaude'){const q=rev.list[rev.i],c=cover(q,rev.draft||'');
+    const P=`I'm preparing for quant risk interviews. Check my answer like a strict but kind tutor. Hindi-English is fine.\n\nQuestion: ${q.q}\n\nMy answer (dictated): ${rev.draft}\n\nModel answer: ${q.a}\n\nPoints I seem to have missed: ${c?c.res.filter(x=>!x[1]).map(x=>x[0]).join('; ')||'none':''}\n\nDo this: 1) score /10; 2) what I got right in one line; 3) what is WRONG or confused in my thinking (the misconception, not just missing words); 4) explain the fix with intuition first, then the formula; 5) give me a 2-3 sentence interview-ready answer; 6) ask me ONE follow-up question to test the gap and wait for my answer.`;
+    try{await navigator.clipboard.writeText(P);toast('Copied — paste in Claude')}catch(err){}setTimeout(()=>window.open('https://claude.ai/new','_blank'),500);return}
+  if(a==='fbseen'){docs('review').filter(d=>d.data.fb&&!d.data.fb.seen).forEach(d=>put(d.id,'review',{fb:{...d.data.fb,seen:true}}));return render()}
   if(a==='stop'){rev=null;return render()}
   if(a==='unfocus'){put('set:focus','setting',{job:''});return render()}
   if(a==='claude'){try{await navigator.clipboard.writeText(claudePrompt());toast('Prompt copied — paste it in Claude')}catch(err){}setTimeout(()=>location.href='https://claude.ai/new',600);return}
