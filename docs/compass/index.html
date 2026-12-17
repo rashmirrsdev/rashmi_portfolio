@@ -114,6 +114,42 @@ async function sync(){
 }
 
 /* ---------------- TODAY ---------------- */
+/* quick capture: parse a time out of free text, offer a prefilled Google Calendar event */
+const WD=['sun','mon','tue','wed','thu','fri','sat'],MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function parseWhen(txt){
+  const s=' '+txt.toLowerCase()+' ',now=new Date(),t=today();let date=null,time=null,m;
+  if(/\btomorrow\b|\btmrw\b|\bkal subah\b/.test(s))date=addDays(t,1);
+  else if(/\btoday\b|\btonight\b|\baaj\b/.test(s))date=t;
+  else if(/\bday after tomorrow\b|\bparso\b/.test(s))date=addDays(t,2);
+  if(!date&&(m=s.match(/\b(next\s+)?(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/))){const k=(WD.indexOf(m[2])-now.getDay()+7)%7;date=addDays(t,m[1]&&k===0?7:k)}
+  if(!date&&(m=s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/)||s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})\b/))){
+    const day=+(isNaN(m[1])?m[2]:m[1]),mon=MON.indexOf(isNaN(m[1])?m[1]:m[2]);let y=now.getFullYear();const c=`${y}-${String(mon+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;date=c<t?`${y+1}${c.slice(4)}`:c}
+  if(!date&&(m=s.match(/\b(\d{1,2})\/(\d{1,2})\b/))){let y=now.getFullYear();const c=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;date=c<t?`${y+1}${c.slice(4)}`:c}
+  if((m=s.match(/\b(\d{1,2})[:.](\d{2})\s*(am|pm|a\.m\.|p\.m\.)?/))||(m=s.match(/\b(\d{1,2})()\s*(am|pm|a\.m\.|p\.m\.|baje|o'?clock)\b/))||(m=s.match(/\b(?:at|@|tonight|evening|morning)\s+(\d{1,2})()()\b(?![\/\d])/))){
+    let h=+m[1];const mi=+(m[2]||0),ap=(m[3]||'')[0];if(h<=23&&mi<60){if(ap==='p'&&h<12)h+=12;if(ap==='a'&&h===12)h=0;if(!ap||ap==='b'||ap==='o'){if(h>=1&&h<=7)h+=12}
+      time=`${String(h).padStart(2,'0')}:${String(mi).padStart(2,'0')}`}}
+  if(!time&&/\btonight\b/.test(s))time='20:00';
+  if(!date&&!time)return null;
+  if(!date){const n=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;date=time>n?t:addDays(t,1)}
+  let dur=60;if((m=s.match(/\bfor\s+(\d+)\s*(min|minute|hr|hour|h)\w*/)))dur=/^m/.test(m[2])?+m[1]:+m[1]*60;
+  return {date,time,dur};
+}
+function calLink(text,w){
+  const d=w.date.replace(/-/g,'');let dates;
+  if(w.time){const st=new Date(`${w.date}T${w.time}:00`),en=new Date(st.getTime()+w.dur*6e4),f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,'0')}${String(x.getDate()).padStart(2,'0')}T${String(x.getHours()).padStart(2,'0')}${String(x.getMinutes()).padStart(2,'0')}00`;dates=`${f(st)}/${f(en)}`}
+  else dates=`${d}/${addDays(w.date,1).replace(/-/g,'')}`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(text)}&dates=${dates}&ctz=Asia/Kolkata`;
+}
+function whenLabel(w){const t=today();const d=w.date===t?'Today':w.date===addDays(t,1)?'Tomorrow':new Date(w.date+'T12:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});return d+(w.time?' · '+w.time:'')}
+function captureCard(){
+  const caps=docs('capture').map(d=>({id:d.id,...d.data})).filter(c=>c.status!=='done').sort((a,b)=>((a.when&&a.when.date)||'9')+(a.when&&a.when.time||'').localeCompare(((b.when&&b.when.date)||'9')+(b.when&&b.when.time||''))||(b.created||'').localeCompare(a.created||''));
+  return `<div class="card"><div class="title">On your mind</div>
+  <div class="row" style="margin-top:6px;flex-wrap:nowrap"><textarea id="cap" class="grow" placeholder="Dictate anything: 'physio Friday 4:30', 'call bank', 'tired this week'…" style="min-height:48px;flex:1"></textarea><button class="btn" data-act="capsave">Add</button></div>
+  ${caps.map(c=>`<div style="padding:10px 0;border-top:1px solid var(--line);margin-top:8px">
+    <div class="row">${c.when?`<span class="badge b-fit">📅 ${esc(whenLabel(c.when))}</span>`:''}${c.type&&c.type!=='event'?`<span class="badge">${esc(c.type)}</span>`:''}</div>
+    <div style="margin-top:4px">${esc(c.text)}</div>${c.note?`<div class="muted">${esc(c.note)}</div>`:''}
+    <div class="acts">${c.when?`<button class="btn ${c.cal?'plain':''}" data-act="capcal" data-x="${c.id}">${c.cal?'✓ In calendar · add again':'📅 Add to calendar'}</button>`:''}<button class="btn plain" data-act="capdone" data-x="${c.id}">✓ Done</button></div></div>`).join('')}</div>`;
+}
 function renderToday(){
   const t=today(),b=get('set:brief'),fresh=b.date===t;
   const ev=docs('event').map(d=>d.data).filter(e=>e.date===t||e.date===addDays(t,1)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
@@ -122,6 +158,7 @@ function renderToday(){
   const {due,fresh:nq}=queue();
   let h='';
   if(fresh&&b.line)h+=`<div class="card" style="border-color:var(--accent)"><div style="font-size:17px">${esc(b.line)}</div></div>`;
+  h+=captureCard();
   h+=`<div class="card"><div class="title">Calendar</div>${ev.length?ev.map(e=>`<div class="row" style="margin:6px 0"><b style="min-width:58px">${e.allday?'All day':esc(e.start)}</b><span>${esc(e.title)}</span>${e.date!==t?'<span class="badge">tomorrow</span>':''}</div>`).join(''):'<div class="muted">Nothing scheduled (or the Google script is not set up yet).</div>'}</div>`;
   h+=`<div class="card"><div class="title">Inbox — people waiting on you</div>${inbox.length?inbox.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--line)">
     <div class="row">${x.urgent?'<span class="badge b-reloc">urgent</span>':''}<b>${esc(x.from||'')}</b></div>
@@ -376,6 +413,9 @@ document.addEventListener('click',async e=>{
   if(a==='claude'){try{await navigator.clipboard.writeText(claudePrompt());toast('Prompt copied — paste it in Claude')}catch(err){}setTimeout(()=>location.href='https://claude.ai/new',600);return}
   if(a==='import')return importSession();
   if(a==='copyreply'){try{await navigator.clipboard.writeText(get(b.dataset.x).reply);toast('Reply copied')}catch(err){}return}
+  if(a==='capsave'){const t=$('#cap').value.trim();if(!t)return;const w=parseWhen(t);put('cap:'+Date.now().toString(36),'capture',{text:t,created:new Date().toISOString(),when:w,status:'open'});toast(w?'Saved — tap 📅 to put it in your calendar':'Saved');return render()}
+  if(a==='capcal'){const c=get(b.dataset.x);put(b.dataset.x,'capture',{cal:true});window.open(calLink(c.text,c.when),'_blank');return render()}
+  if(a==='capdone'){put(b.dataset.x,'capture',{status:'done'});return render()}
   if(a==='inboxdone'){put(b.dataset.x,'inbox',{status:'done'});return render()}
   if(a==='saveset'){S.space=$('#space').value.trim();S.hourly=$('#hourly').value.trim();S.hname=$('#hname').value.trim();S.since=null;save();toast('Saved');sync();loadHourly();tab='jobs';return render()}
 });
