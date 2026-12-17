@@ -65,6 +65,7 @@ details summary{color:var(--accent);font-size:14px;margin-top:8px}
 <header><h1><span id="htitle">Compass</span><span class="sync" id="sync"></span></h1></header>
 <main id="main"></main>
 <nav>
+  <button data-tab="today"><b>☀︎</b>Today</button>
   <button data-tab="jobs"><b>💼</b>Jobs</button>
   <button data-tab="learn"><b>🧠</b>Learn</button>
   <button data-tab="day"><b>📈</b>Progress</button>
@@ -77,7 +78,7 @@ const LS='compass.v1', NEW_PER_DAY=5, DAILY_MIN=30;
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
-let S=load(), Q=[], tab=S.tab||'jobs', jf=S.jf||'new', bucket=S.bucket||'jobs', rev=null;
+let S=load(), Q=[], tab=S.tab||'today', jf=S.jf||'new', bucket=S.bucket||'jobs', rev=null;
 
 function load(){try{return Object.assign({space:'',hourly:'',hname:'',docs:{},since:null,pending:[]},JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){return{space:'',hourly:'',hname:'',docs:{},since:null,pending:[]}}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
@@ -98,6 +99,27 @@ async function sync(){
     for(const r of rows){if(S.pending.some(p=>p.id===r.id))continue;S.docs[r.id]={id:r.id,kind:r.kind,data:r.data,deleted:r.deleted};if(!S.since||r.updated_at>S.since)S.since=r.updated_at}
     save();$('#sync').textContent='synced';render();
   }catch(e){$('#sync').textContent='offline';}
+}
+
+/* ---------------- TODAY ---------------- */
+function renderToday(){
+  const t=today(),b=get('set:brief'),fresh=b.date===t;
+  const ev=docs('event').map(d=>d.data).filter(e=>e.date===t||e.date===addDays(t,1)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+  const inbox=docs('inbox').map(d=>({id:d.id,...d.data})).filter(x=>x.status!=='done').sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(b.date||'').localeCompare(a.date||''));
+  const plan=(get('set:plan').days||[]).find(d=>d.date===t);
+  const {due,fresh:nq}=queue();
+  let h='';
+  if(fresh&&b.line)h+=`<div class="card" style="border-color:var(--accent)"><div style="font-size:17px">${esc(b.line)}</div></div>`;
+  h+=`<div class="card"><div class="title">Calendar</div>${ev.length?ev.map(e=>`<div class="row" style="margin:6px 0"><b style="min-width:58px">${e.allday?'All day':esc(e.start)}</b><span>${esc(e.title)}</span>${e.date!==t?'<span class="badge">tomorrow</span>':''}</div>`).join(''):'<div class="muted">Nothing scheduled (or the Google script is not set up yet).</div>'}</div>`;
+  h+=`<div class="card"><div class="title">Inbox — people waiting on you</div>${inbox.length?inbox.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--line)">
+    <div class="row">${x.urgent?'<span class="badge b-reloc">urgent</span>':''}<b>${esc(x.from||'')}</b></div>
+    <div class="muted">${esc(x.subject||'')}</div><div style="margin-top:4px">${esc(x.summary||'')}</div>
+    ${x.action?`<div class="gap">${esc(x.action)}</div>`:''}
+    <div class="acts">${x.reply?`<button class="btn ghost" data-act="copyreply" data-x="${x.id}">📋 Copy reply</button>`:''}<button class="btn plain" data-act="inboxdone" data-x="${x.id}">✓ Done</button></div></div>`).join(''):'<div class="muted">Nothing needs you.</div>'}</div>`;
+  const tops=(fresh&&b.top_roles)||[];
+  if(tops.length)h+=`<div class="card"><div class="title">Roles worth a look</div>${tops.map(r=>`<div style="margin:8px 0"><b>${esc(r.title)}</b> · ${esc(r.company)}<div class="muted">${esc(r.reason||'')}</div></div>`).join('')}<button class="btn plain" data-tab="jobs">Open Jobs</button></div>`;
+  h+=`<div class="card"><div class="title">Study — 30 minutes</div><div>${esc(plan?plan.focus:(fresh&&b.study)||'Revise your due questions')}</div><div class="muted">${due.length+nq.length} questions ready to revise</div><div class="acts"><button class="btn" data-tab="learn">Go to Learn</button></div></div>`;
+  $('#main').innerHTML=h;
 }
 
 /* ---------------- JOBS ---------------- */
@@ -268,9 +290,9 @@ function renderSet(){
 /* ---------------- WIRING ---------------- */
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  $('#htitle').textContent={jobs:'Jobs',learn:'Learn',day:'Progress',set:'Settings'}[tab];
+  $('#htitle').textContent={today:'Today',jobs:'Jobs',learn:'Learn',day:'Progress',set:'Settings'}[tab];
   if(tab==='learn'&&rev)return renderReview();
-  ({jobs:renderJobs,learn:renderLearn,day:renderDay,set:renderSet})[tab]();
+  ({today:renderToday,jobs:renderJobs,learn:renderLearn,day:renderDay,set:renderSet})[tab]();
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -286,6 +308,8 @@ document.addEventListener('click',async e=>{
   if(a==='unfocus'){put('set:focus','setting',{job:''});return render()}
   if(a==='claude'){try{await navigator.clipboard.writeText(claudePrompt());toast('Prompt copied — paste it in Claude')}catch(err){}setTimeout(()=>location.href='https://claude.ai/new',600);return}
   if(a==='import')return importSession();
+  if(a==='copyreply'){try{await navigator.clipboard.writeText(get(b.dataset.x).reply);toast('Reply copied')}catch(err){}return}
+  if(a==='inboxdone'){put(b.dataset.x,'inbox',{status:'done'});return render()}
   if(a==='saveset'){S.space=$('#space').value.trim();S.hourly=$('#hourly').value.trim();S.hname=$('#hname').value.trim();S.since=null;save();toast('Saved');sync();loadHourly();tab='jobs';return render()}
 });
 document.addEventListener('input',e=>{const id=e.target.dataset.note;if(id){clearTimeout(e.target.t);e.target.t=setTimeout(()=>put(id,'job',{my_notes:e.target.value}),800)}});
