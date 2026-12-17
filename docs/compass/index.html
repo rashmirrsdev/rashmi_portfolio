@@ -60,6 +60,8 @@ details summary{color:var(--accent);font-size:14px;margin-top:8px}
 .ans{white-space:pre-wrap;background:var(--accent-soft);border-radius:10px;padding:12px;margin-top:10px;font-size:15px}
 .grade{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .grade button{border:0;border-radius:10px;padding:12px 4px;font-size:14px;font-weight:600}
+.topic{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;color:var(--ink);font:inherit}
+.qrow{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;color:var(--ink);font:inherit}
 .pts{margin-top:10px;font-size:15px}.pts div{padding:3px 0}.ok{color:var(--good)}.miss{color:var(--muted)}
 .fbk{border-left:3px solid var(--accent);padding:6px 10px;margin-top:8px;background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:14px}
 .g0{background:var(--bad-soft);color:var(--bad)}.g1{background:var(--warn-soft);color:var(--warn)}.g2{background:var(--good-soft);color:var(--good)}.g3{background:var(--accent-soft);color:var(--accent)}
@@ -254,6 +256,20 @@ function queue(){
   const introduced=docs('review').filter(d=>d.data.first===t).length;
   return {due,fresh:fresh.slice(0,Math.max(0,NEW_PER_DAY-introduced)),all:qs};
 }
+function qStatus(q){const r=get('rev:'+q.id),h=r.hist||[],last=h.length?h[h.length-1]:null;
+  if(!r.due)return {k:'new',l:'Not started',c:''};
+  if((r.ivl||0)>=7)return {k:'solid',l:'Solid',c:'b-remote',last};
+  if(r.due<=today())return {k:'due',l:'Due now',c:'b-verify',last};
+  const n=Math.round((new Date(r.due)-new Date(today()))/864e5);return {k:'later',l:`Practising · next in ${n}d`,c:'b-fit',last}}
+let topicView=null;
+function renderTopic(){
+  const k=topicView,qs=questions().filter(q=>q.topic===k),G=['Didn\'t know','Shaky','Got it','Easy'];
+  const order={due:0,new:1,later:2,solid:3};qs.sort((a,b)=>order[qStatus(a).k]-order[qStatus(b).k]);
+  $('#main').innerHTML=`<button class="btn plain" data-act="topicback">‹ All topics</button>
+  <div class="sum" style="margin-top:10px"><span><b>${esc(TOPICS[k]||k)}</b></span><span class="muted">${qs.filter(q=>qStatus(q).k==='solid').length}/${qs.length} solid</span></div>
+  <div class="acts"><button class="btn" data-act="topicall">Practise this topic (${qs.length})</button>${qs.some(q=>qStatus(q).k!=='solid')?`<button class="btn plain" data-act="topicweak">Only not-solid</button>`:''}<button class="btn ghost" data-act="addq">+ My own question</button></div>
+  ${qs.map(q=>{const s=qStatus(q);return `<button class="qrow" data-q="${q.id}"><div class="row"><span class="badge ${s.c}">${s.l}</span>${s.last?`<span class="badge">last: ${G[s.last[1]]}</span>`:''}${q.src==='interview'?'<span class="badge">past interview</span>':q.src==='gap'?'<span class="badge">your gap</span>':q.src==='mine'?'<span class="badge">yours</span>':''}</div><div style="margin-top:6px">${esc(q.q)}</div></button>`}).join('')}`;
+}
 function solid(q){return (get('rev:'+q.id).ivl||0)>=7}
 function renderLearn(){
   const {due,fresh,all}=queue(),j=focusJob(),n=due.length+fresh.length;
@@ -269,10 +285,10 @@ function renderLearn(){
   if(plan)h+=`<div class="card"><div class="muted">Today's topic</div><div class="title">${esc(plan.focus)}</div></div>`;
   h+=`<div class="card"><div class="row" style="justify-content:space-between"><div><div class="big">${n}</div><div class="muted">to revise today (${due.length} due, ${fresh.length} new)</div></div>
   <button class="btn" data-act="start" ${n?'':'disabled'}>${n?'Start':'All done ✓'}</button></div></div>`;
+  h+=`<div class="card"><div class="title">Topics — pick what to study</div><div class="muted" style="margin-bottom:4px">Tap a topic to see every question and practise any of them.</div>${Object.entries(TOPICS).map(([k,l])=>{const qs=all.filter(q=>q.topic===k);if(!qs.length)return'';const st=qs.map(qStatus),so=st.filter(x=>x.k==='solid').length,pr=st.filter(x=>x.k==='due'||x.k==='later').length,nw=st.filter(x=>x.k==='new').length;
+    return `<button class="topic" data-topic="${k}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${l}</b><span class="muted">${so}/${qs.length} solid ›</span></div><div class="bar" style="margin:6px 0 4px"><i style="width:${100*so/qs.length}%"></i></div><div class="muted" style="font-size:13px">${pr?pr+' practising · ':''}${nw} not started${st.some(x=>x.k==='due')?' · <b style="color:var(--warn)">'+st.filter(x=>x.k==='due').length+' due</b>':''}</div></button>`}).join('')}</div>`;
   h+=`<div class="card"><div class="title">Study with Claude (voice)</div><div class="muted">Copies a ready prompt with today's topic and your weak spots, then opens Claude. Talk your answers using the mic on the keyboard.</div>
   <div class="acts"><button class="btn" data-act="claude">Copy prompt & open Claude</button><button class="btn plain" data-act="import">Paste session result</button></div></div>`;
-  h+=`<div class="card"><div class="title" style="margin-bottom:8px">Solid answers (reviewed well at a 7+ day gap)</div>${Object.entries(TOPICS).map(([k,l])=>{const qs=all.filter(q=>q.topic===k);if(!qs.length)return'';const s=qs.filter(solid).length;
-    return `<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${l}</span><span class="muted">${s}/${qs.length}</span></div><div class="bar"><i style="width:${100*s/qs.length}%"></i></div></div>`}).join('')}</div>`;
   $('#main').innerHTML=h;
 }
 function cover(q,txt){const ps=q.points||[];if(!ps.length||!txt.trim())return null;const t=txt.replace(/[·]/g,' ').replace(/\b(omega|veega|wega)\b/gi,'vega').replace(/\bgama\b/gi,'gamma').replace(/\b(theeta|teta)\b/gi,'theta').replace(/\b(dalta|delt)\b/gi,'delta');
@@ -390,6 +406,7 @@ function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   $('#htitle').textContent={today:'Today',jobs:'Jobs',learn:'Learn',day:'Progress',set:'Settings'}[tab];
   if(tab==='learn'&&rev)return renderReview();
+  if(tab==='learn'&&topicView)return renderTopic();
   ({today:renderToday,jobs:renderJobs,learn:renderLearn,day:renderDay,set:renderSet})[tab]();
 }
 document.addEventListener('click',async e=>{
@@ -398,6 +415,8 @@ document.addEventListener('click',async e=>{
   if(b.dataset.jf){jf=b.dataset.jf;S.jf=jf;save();return render()}
   if(b.dataset.bucket){bucket=b.dataset.bucket;S.bucket=bucket;save();return render()}
   if(b.dataset.g){return grade(+b.dataset.g)}
+  if(b.dataset.topic){topicView=b.dataset.topic;window.scrollTo(0,0);return render()}
+  if(b.dataset.q){const q=questions().find(x=>x.id===b.dataset.q);rev={list:[q],i:0,shown:false};return renderReview()}
   const a=b.dataset.act;if(!a)return;
   if(b.dataset.id||a==='addlink')return jobAct(a,b.dataset.id,b.dataset.why);
   if(a==='fbsave'){const t=$('#fbtext').value.trim();if(!t)return;put('fb:'+Date.now().toString(36),'feedback',{text:t,date:today(),status:'new'});toast('Saved — applied in tonight\'s search pass');return render()}
@@ -409,6 +428,10 @@ document.addEventListener('click',async e=>{
   if(a==='dispute'){const d=S.docs[b.dataset.x];put(d.id,'review',{fb:{...d.data.fb,disputed:true}});toast('Got it, re-checked tonight');return render()}
   if(a==='fbseen'){docs('review').filter(d=>d.data.fb&&!d.data.fb.seen).forEach(d=>put(d.id,'review',{fb:{...d.data.fb,seen:true}}));return render()}
   if(a==='stop'){rev=null;keepRev();return render()}
+  if(a==='addq'){const t=prompt('Type or dictate your question. Claude writes a checked model answer for it tonight.');if(!t||!t.trim())return;
+    put('q-u'+Date.now().toString(36),'question',{topic:topicView,src:'mine',q:t.trim(),a:'Model answer coming tonight. Answer it now anyway: your answer gets checked too.',needs_answer:true});toast('Added. Model answer comes tonight');return render()}
+  if(a==='topicback'){topicView=null;return render()}
+  if(a==='topicall'||a==='topicweak'){const order={due:0,new:1,later:2,solid:3};let qs=questions().filter(q=>q.topic===topicView);if(a==='topicweak')qs=qs.filter(q=>qStatus(q).k!=='solid');qs.sort((x,y)=>order[qStatus(x).k]-order[qStatus(y).k]);rev={list:qs,i:0,shown:false};return renderReview()}
   if(a==='next'){rev.done=null;rev.i++;rev.shown=false;rev.draft='';return renderReview()}
   if(a==='unfocus'){put('set:focus','setting',{job:''});return render()}
   if(a==='claude'){try{await navigator.clipboard.writeText(claudePrompt());toast('Prompt copied — paste it in Claude')}catch(err){}setTimeout(()=>location.href='https://claude.ai/new',600);return}
