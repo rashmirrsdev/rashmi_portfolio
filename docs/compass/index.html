@@ -16,7 +16,16 @@
 --good:#1f8a4c;--good-soft:#e3f4ea;--warn:#b7770b;--warn-soft:#fbf1dc;--bad:#c43c3c;--bad-soft:#fbe7e7;--chip:#efeee9}
 @media (prefers-color-scheme:dark){:root{--bg:#121214;--card:#1c1c1f;--ink:#ececef;--muted:#9c9ca3;--line:#2d2d32;--accent:#7d9cf0;--accent-soft:#232a40;
 --good:#5cc98a;--good-soft:#1c3025;--warn:#e6b04a;--warn-soft:#3a3020;--bad:#ec7b7b;--bad-soft:#3a2223;--chip:#26262a}}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+input,textarea,.title,.muted,.grow{min-width:0}
+.chip,.badge,.btn{flex-shrink:0;max-width:100%}
+.btn{white-space:normal;text-align:center}
+.num{font-weight:700;color:var(--muted);font-size:13px;margin-right:2px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 2px}.sum b{font-size:20px}
+.reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:10px;border-radius:10px;background:var(--chip)}
+.reasons .chip{background:var(--card)}
+.thumb{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 11px;font-size:17px}
+.thumb.on{background:var(--good-soft);border-color:var(--good)}
 html,body{overflow-x:hidden;max-width:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;border-bottom:1px solid var(--line)}
@@ -131,31 +140,45 @@ function renderJobs(){
   let h=`<div class="chips">${[['jobs','Full-time'],['ai','AI contracts']].map(([k,l])=>`<button class="chip ${bucket===k?'on':''}" data-bucket="${k}">${l}</button>`).join('')}</div>
   <div class="chips">${STATUS.map(([k,l])=>`<button class="chip ${jf===k?'on':''}" data-jf="${k}">${l} ${n(k)||''}</button>`).join('')}</div>`;
   const list=all.filter(j=>(j.status||'new')===jf).sort((a,b)=>(b.score||0)-(a.score||0)||(b.first_seen||'').localeCompare(a.first_seen||''));
-  if(jf==='new')h+=`<div class="card row"><input id="paste" placeholder="Paste a job link you found…" style="flex:1"><button class="btn" data-act="addlink">Add</button></div>`;
+  const lbl=(STATUS.find(x=>x[0]===jf)||[,''])[1];
+  h+=`<div class="sum"><span><b>${list.length}</b> ${jf==='new'?'to review':esc(lbl.toLowerCase())}</span><span class="muted">best fit first</span></div>`;
+  if(jf==='new'){
+    const ch=get('set:search_changes'),fbs=docs('feedback').sort((a,b)=>(b.data.date||'').localeCompare(a.data.date||''));
+    h+=`<details class="card"><summary style="margin:0">💬 Tell Compass what you want${fbs.length?` · ${fbs.length} note${fbs.length>1?'s':''}`:''}</summary>
+    <textarea id="fbtext" placeholder="e.g. More crypto exchanges. No pure software roles. Commodities trading desks are great." style="min-height:70px;margin-top:8px"></textarea>
+    <button class="btn" style="margin-top:8px" data-act="fbsave">Save feedback</button>
+    ${fbs.slice(0,5).map(f=>`<div class="muted" style="margin-top:8px">${f.data.status==='used'?'✓ used':'• waiting for tonight'} — ${esc(f.data.text)}</div>`).join('')}
+    ${ch.text?`<div class="gap" style="border-color:var(--good);background:var(--good-soft)">Search tuned ${esc(ch.date||'')}: ${esc(ch.text)}</div>`:''}</details>`;
+    h+=`<div class="card row"><input id="paste" placeholder="Paste a job link you found…" style="flex:1"><button class="btn" data-act="addlink">Add</button></div>`;
+  }
   h+=list.length?list.map(jobCard).join(''):`<div class="empty">${S.space?'Nothing here.':'Add your private code in Settings to load your roles.'}</div>`;
   $('#main').innerHTML=h;
 }
-function jobCard(j){
+let skipOpen=null;
+function jobCard(j,i){
   const [ml,mc]=MODE[j.mode]||[j.mode||'',''],s=j.status||'new',st=s==='new'||s==='shortlist';
   const btn=(a,l,c='plain')=>`<button class="btn ${c}" data-act="${a}" data-id="${j.id}">${l}</button>`;
   let acts='';
-  if(s==='new')acts=btn('shortlist','★ Shortlist','')+btn('skip','Skip')+btn('open','Open ↗','ghost');
-  if(s==='shortlist'||s==='laptop')acts=btn('open','Open & apply ↗','')+btn('applied','✓ Applied')+(s!=='laptop'?btn('laptop','💻 Queue for laptop'):'')+btn('focus','🧠 Prep for this')+btn('skip','Skip');
+  const th=st?`<button class="thumb ${j.feedback==='up'?'on':''}" data-act="up" data-id="${j.id}" aria-label="More like this">👍</button>`:'';
+  if(s==='new')acts=btn('shortlist','★ Shortlist','')+btn('open','Open ↗','ghost')+th+btn('skip','👎 Skip');
+  if(s==='shortlist'||s==='laptop')acts=btn('open','Open & apply ↗','')+btn('applied','✓ Applied')+(s!=='laptop'?btn('laptop','💻 Queue for laptop'):'')+btn('focus','🧠 Prep for this')+th+btn('skip','👎 Skip');
   if(s==='applied')acts=btn('interview','🎯 Got interview','')+btn('rejected','Closed')+btn('open','Posting ↗','ghost');
   if(s==='interview')acts=btn('focus','🧠 Prep for this','')+btn('rejected','Closed')+btn('open','Posting ↗','ghost');
   if(s==='skipped')acts=btn('restore','Restore');
   return `<div class="card"><div class="row"><span class="badge ${mc}">${esc(ml)}</span><span class="badge b-fit">${esc(j.fit||'')}</span>${j.salary?`<span class="badge">${esc(j.salary)}</span>`:''}${j.years&&+j.years<=15?`<span class="badge">≤${esc(j.years)} yrs</span>`:''}</div>
-  <div class="title">${esc(j.title)}</div><div class="muted">${esc(j.company)} · ${esc(j.location||'')}${j.first_seen?' · '+esc(j.first_seen):''}</div>
+  <div class="title"><span class="num">#${i+1}</span> ${esc(j.title)}</div><div class="muted">${esc(j.company)} · ${esc(j.location||'')}${j.first_seen?' · '+esc(j.first_seen):''}</div>
   ${j.why?`<div style="margin-top:8px;font-size:15px">${esc(j.why)}</div>`:`<div class="muted" style="margin-top:6px">${esc(j.reasons||'')}</div>`}
   ${j.gap?`<div class="gap">${esc(j.gap)}</div>`:''}
   ${j.letter?`<button class="btn ghost" style="margin-top:8px" data-act="letter" data-id="${j.id}">📋 Copy cover letter</button>`:''}
   ${j.summary?`<details><summary>Posting summary</summary><div class="muted" style="margin-top:6px">${esc(j.summary)}</div></details>`:''}
   ${j.skip_reason?`<div class="muted">Skipped: ${esc(j.skip_reason)}</div>`:''}
   <div class="acts">${acts}</div>
+  ${skipOpen===j.id?`<div class="reasons"><div class="muted" style="width:100%">Why not this one? (teaches the search)</div>${SKIPS.map(x=>`<button class="chip" data-act="skipwhy" data-id="${j.id}" data-why="${x}">${x}</button>`).join('')}
+    <div class="row" style="width:100%"><input id="skipnote" placeholder="Or say why in your words…" style="flex:1"><button class="btn plain" data-act="skipnote" data-id="${j.id}">Skip</button></div></div>`:''}
   ${s!=='new'?`<textarea data-note="${j.id}" placeholder="Notes (dates, contacts, what they asked)…" style="min-height:44px;margin-top:8px">${esc(j.my_notes||'')}</textarea>`:''}</div>`;
 }
-const SKIPS=['Not remote','Too senior','Too junior','Not my field','Pay too low','Company','Other'];
-async function jobAct(a,id){
+const SKIPS=['Not remote','Too senior','Too junior','Not my field','Too tech / pure dev','Pay too low','Company','Seen it already'];
+async function jobAct(a,id,why){
   const j=get(id);
   if(a==='open'){window.open(j.url,'_blank');return}
   if(a==='letter'){await navigator.clipboard.writeText(j.letter);toast('Cover letter copied');return}
@@ -166,8 +189,10 @@ async function jobAct(a,id){
   if(a==='rejected')put(id,'job',{status:'closed'});
   if(a==='restore')put(id,'job',{status:'new',skip_reason:''});
   if(a==='focus'){put('set:focus','setting',{job:id});tab='learn';toast('Learn is now weighted to this role')}
-  if(a==='skip'){const r=prompt('Why skip? (helps the search learn)\n'+SKIPS.map((s,i)=>`${i+1}. ${s}`).join('\n'),'');if(r===null)return;
-    put(id,'job',{status:'skipped',skip_reason:SKIPS[+r-1]||r||'—'})}
+  if(a==='skip'){skipOpen=skipOpen===id?null:id;return render()}
+  if(a==='skipwhy'||a==='skipnote'){why=a==='skipwhy'?why:($('#skipnote').value.trim()||'—');
+    put(id,'job',{status:'skipped',skip_reason:why,feedback:'down',skipped_on:today()});skipOpen=null;toast('Skipped — the search will learn from this')}
+  if(a==='up'){const on=j.feedback==='up';put(id,'job',{feedback:on?'':'up'});if(!on)toast('Noted — more like this')}
   if(a==='addlink'){const u=$('#paste').value.trim();if(!/^https?:\/\//.test(u))return toast('Paste a full link');
     let host='';try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){}
     put('job:p'+Date.now().toString(36),'job',{url:u,title:'Pasted role — details tonight',company:host,mode:'pasted',fit:'core',score:20,status:'shortlist',first_seen:today(),source:'pasted'});toast('Added to Shortlist')}
@@ -301,7 +326,8 @@ document.addEventListener('click',async e=>{
   if(b.dataset.bucket){bucket=b.dataset.bucket;S.bucket=bucket;save();return render()}
   if(b.dataset.g){return grade(+b.dataset.g)}
   const a=b.dataset.act;if(!a)return;
-  if(b.dataset.id||a==='addlink')return jobAct(a,b.dataset.id);
+  if(b.dataset.id||a==='addlink')return jobAct(a,b.dataset.id,b.dataset.why);
+  if(a==='fbsave'){const t=$('#fbtext').value.trim();if(!t)return;put('fb:'+Date.now().toString(36),'feedback',{text:t,date:today(),status:'new'});toast('Saved — applied in tonight\'s search pass');return render()}
   if(a==='start'){const {due,fresh}=queue();rev={list:due.concat(fresh),i:0,shown:false};return renderReview()}
   if(a==='reveal'){rev.draft=$('#myans').value;rev.shown=true;return renderReview()}
   if(a==='stop'){rev=null;return render()}

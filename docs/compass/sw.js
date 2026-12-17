@@ -1,5 +1,5 @@
 // Network first, cache fallback: always fresh when online, still opens offline.
-const C='compass-v1';
+const C='compass-v2';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
