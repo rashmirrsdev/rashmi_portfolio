@@ -91,6 +91,7 @@ const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 let S=load(), Q=[], tab=S.tab||'today', jf=S.jf||'new', bucket=S.bucket||'jobs', rev=null;
+if(S.rev&&S.rev.day===today()&&tab==='learn')rev=S.rev;
 
 function load(){try{return Object.assign({space:'',hourly:'',hname:'',docs:{},since:null,pending:[]},JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){return{space:'',hourly:'',hname:'',docs:{},since:null,pending:[]}}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
@@ -238,11 +239,27 @@ function renderLearn(){
     return `<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${l}</span><span class="muted">${s}/${qs.length}</span></div><div class="bar"><i style="width:${100*s/qs.length}%"></i></div></div>`}).join('')}</div>`;
   $('#main').innerHTML=h;
 }
-function cover(q,txt){const ps=q.points||[];if(!ps.length||!txt.trim())return null;const t=txt.replace(/[·]/g,' ');
+function cover(q,txt){const ps=q.points||[];if(!ps.length||!txt.trim())return null;const t=txt.replace(/[·]/g,' ').replace(/\b(omega|veega|wega)\b/gi,'vega').replace(/\bgama\b/gi,'gamma').replace(/\b(theeta|teta)\b/gi,'theta').replace(/\b(dalta|delt)\b/gi,'delta');
   const res=ps.map(([l,re])=>{let ok=false;try{ok=new RegExp(re,'i').test(t)}catch(e){}return [l,ok]});const k=res.filter(x=>x[1]).length;
   return {res,k,n:res.length,sug:k/res.length<.35?0:k/res.length<.65?1:k/res.length<.9?2:3}}
+const GN=['Didn\'t know','Shaky','Got it','Easy'];
+function keepRev(){S.rev=rev?{...rev,day:today()}:null;save()}
 function renderReview(){
-  const q=rev.list[rev.i];if(!q){rev=null;toast('Session done — well done!');return render()}
+  keepRev();
+  const q=rev.list[rev.i];
+  if(!q){const L=rev.log||[];$('#main').innerHTML=`<div class="card"><div class="title">Session done — well done! 🎉</div><div class="muted">${L.length} answered. Tap any to see what you wrote.</div></div>
+    ${L.map((x,i)=>`<details class="card"><summary style="margin:0;color:var(--ink)"><b>${i+1}.</b> ${esc(x.q)} <span class="badge g${x.g}">${GN[x.g]}</span>${x.k!=null?` <span class="badge">${x.k}/${x.n} points</span>`:''}</summary>
+      <div class="muted" style="margin-top:8px">Your answer</div><div style="white-space:pre-wrap">${esc(x.txt||'—')}</div>
+      ${x.miss&&x.miss.length?`<div class="pts">${x.miss.map(m=>`<div class="miss">✗ ${esc(m)}</div>`).join('')}</div>`:''}</details>`).join('')}
+    <button class="btn wide" data-act="stop">Back to Learn</button>`;return}
+  if(rev.done){const d=rev.done;$('#main').innerHTML=`<div class="muted">${rev.i+1} / ${rev.list.length} · saved</div>
+    <div class="card"><div class="q">${esc(q.q)}</div>
+    <div class="muted" style="margin-top:10px">Your answer</div><div style="white-space:pre-wrap;margin-top:4px">${esc(d.txt||'—')}</div>
+    ${d.c?`<div class="pts"><b>${d.c.k} of ${d.c.n} key points</b>${d.c.res.map(([l,ok])=>`<div class="${ok?'ok':'miss'}">${ok?'✓':'✗'} ${esc(l)}</div>`).join('')}</div>`:''}
+    <details><summary>Model answer</summary><div class="ans">${esc(q.a)}</div></details>
+    <div class="fbk" style="margin-top:12px">Saved as <b>${GN[d.g]}</b> · ${d.g===0?'it comes back later in this session':`back for revision in ${d.ivl} day${d.ivl>1?'s':''}`}${d.txt.trim()?' · Claude will check it tonight':''}</div>
+    <div class="acts">${d.txt.trim()?`<button class="btn ghost" data-act="askclaude">🔍 Explain my mistakes (Claude)</button>`:''}<button class="btn" data-act="next">Next question →</button></div></div>
+    <button class="btn plain" data-act="stop">Stop for now</button>`;return}
   $('#main').innerHTML=`<div class="muted">${rev.i+1} / ${rev.list.length} · ${esc(TOPICS[q.topic]||q.topic)}${q.src==='interview'?' · asked in a past interview':q.src==='resume'?' · on your resume':''}</div>
   <div class="card"><div class="q">${esc(q.q)}</div>
   <textarea id="myans" placeholder="Say it out loud, or tap the 🎤 on the keyboard and dictate…" style="margin-top:12px">${esc(rev.draft||'')}</textarea>
@@ -266,7 +283,8 @@ function grade(g){
   const hist=(r.hist||[]).concat([[t,g,txt.slice(0,800),c?c.res.filter(x=>!x[1]).map(x=>x[0]):null]]).slice(-20);
   put(id,'review',{q:q.id,due:addDays(t,ivl),ivl,ease,reps,lapses,first:r.first||t,last:t,hist,...(txt.trim()?{graded:false}:{})});
   if(g===0)rev.list.push(q);
-  rev.i++;rev.shown=false;rev.draft='';renderReview();
+  rev.log=(rev.log||[]).concat([{q:q.q,g,txt,k:c?c.k:null,n:c?c.n:null,miss:c?c.res.filter(x=>!x[1]).map(x=>x[0]):[]}]);
+  rev.draft=txt;rev.done={g,ivl,txt,c};renderReview();
 }
 function claudePrompt(){
   const {all}=queue(),weak=all.filter(q=>(get('rev:'+q.id).lapses||0)>0||(get('rev:'+q.id).hist||[]).slice(-1)[0]?.[1]<2).slice(0,6);
@@ -339,7 +357,7 @@ function render(){
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.tab){tab=b.dataset.tab;S.tab=tab;save();rev=null;if(tab==='day')loadHourly();return render()}
+  if(b.dataset.tab){tab=b.dataset.tab;S.tab=tab;save();if(tab==='day')loadHourly();return render()}
   if(b.dataset.jf){jf=b.dataset.jf;S.jf=jf;save();return render()}
   if(b.dataset.bucket){bucket=b.dataset.bucket;S.bucket=bucket;save();return render()}
   if(b.dataset.g){return grade(+b.dataset.g)}
@@ -352,7 +370,8 @@ document.addEventListener('click',async e=>{
     const P=`I'm preparing for quant risk interviews. Check my answer like a strict but kind tutor. Hindi-English is fine.\n\nQuestion: ${q.q}\n\nMy answer (dictated): ${rev.draft}\n\nModel answer: ${q.a}\n\nPoints I seem to have missed: ${c?c.res.filter(x=>!x[1]).map(x=>x[0]).join('; ')||'none':''}\n\nDo this: 1) score /10; 2) what I got right in one line; 3) what is WRONG or confused in my thinking (the misconception, not just missing words); 4) explain the fix with intuition first, then the formula; 5) give me a 2-3 sentence interview-ready answer; 6) ask me ONE follow-up question to test the gap and wait for my answer.`;
     try{await navigator.clipboard.writeText(P);toast('Copied — paste in Claude')}catch(err){}setTimeout(()=>window.open('https://claude.ai/new','_blank'),500);return}
   if(a==='fbseen'){docs('review').filter(d=>d.data.fb&&!d.data.fb.seen).forEach(d=>put(d.id,'review',{fb:{...d.data.fb,seen:true}}));return render()}
-  if(a==='stop'){rev=null;return render()}
+  if(a==='stop'){rev=null;keepRev();return render()}
+  if(a==='next'){rev.done=null;rev.i++;rev.shown=false;rev.draft='';return renderReview()}
   if(a==='unfocus'){put('set:focus','setting',{job:''});return render()}
   if(a==='claude'){try{await navigator.clipboard.writeText(claudePrompt());toast('Prompt copied — paste it in Claude')}catch(err){}setTimeout(()=>location.href='https://claude.ai/new',600);return}
   if(a==='import')return importSession();
@@ -360,7 +379,7 @@ document.addEventListener('click',async e=>{
   if(a==='inboxdone'){put(b.dataset.x,'inbox',{status:'done'});return render()}
   if(a==='saveset'){S.space=$('#space').value.trim();S.hourly=$('#hourly').value.trim();S.hname=$('#hname').value.trim();S.since=null;save();toast('Saved');sync();loadHourly();tab='jobs';return render()}
 });
-document.addEventListener('input',e=>{const id=e.target.dataset.note;if(id){clearTimeout(e.target.t);e.target.t=setTimeout(()=>put(id,'job',{my_notes:e.target.value}),800)}});
+document.addEventListener('input',e=>{if(e.target.id==='myans'&&rev){rev.draft=e.target.value;clearTimeout(e.target.k);e.target.k=setTimeout(keepRev,500)}const id=e.target.dataset.note;if(id){clearTimeout(e.target.t);e.target.t=setTimeout(()=>put(id,'job',{my_notes:e.target.value}),800)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();sync();
