@@ -60,8 +60,7 @@ details summary{color:var(--accent);font-size:14px;margin-top:8px}
 .ans{white-space:pre-wrap;background:var(--accent-soft);border-radius:10px;padding:12px;margin-top:10px;font-size:15px}
 .grade{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .grade button{border:0;border-radius:10px;padding:12px 4px;font-size:14px;font-weight:600}
-.pts{margin-top:10px;font-size:15px}.pts div{padding:3px 0}.ok{color:var(--good)}.miss{color:var(--bad)}
-.grade button.sug{outline:3px solid var(--ink);outline-offset:-3px}
+.pts{margin-top:10px;font-size:15px}.pts div{padding:3px 0}.ok{color:var(--good)}.miss{color:var(--muted)}
 .fbk{border-left:3px solid var(--accent);padding:6px 10px;margin-top:8px;background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:14px}
 .g0{background:var(--bad-soft);color:var(--bad)}.g1{background:var(--warn-soft);color:var(--warn)}.g2{background:var(--good-soft);color:var(--good)}.g3{background:var(--accent-soft);color:var(--accent)}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:110px;margin-top:10px}
@@ -227,7 +226,7 @@ function renderLearn(){
   else h+=`<div class="card"><div class="muted">Mode</div><div class="title">Basics — the questions behind your resume</div><div class="muted">Pick a role with “Prep for this” to switch.</div></div>`;
   const lv=get('set:learn_level'),fbs=docs('review').filter(d=>d.data.fb&&!d.data.fb.seen).sort((a,b)=>(b.data.fb.date||'').localeCompare(a.data.fb.date||''));
   if(fbs.length)h+=`<div class="card"><div class="title">📝 Claude checked your answers</div>${fbs.slice(0,6).map(d=>{const f=d.data.fb,qq=questions().find(x=>x.id===d.data.q)||{};
-    return `<div style="margin-top:10px"><div class="muted">${esc(TOPICS[qq.topic]||'')} · ${esc(f.score!=null?f.score+'/10':'')}</div><div style="font-weight:600">${esc(qq.q||'')}</div>${f.wrong?`<div class="fbk">${esc(f.wrong)}${f.tip?'<br><b>Fix:</b> '+esc(f.tip):''}</div>`:''}</div>`}).join('')}
+    return `<div style="margin-top:10px"><div class="muted">${esc(TOPICS[qq.topic]||'')} · ${esc(f.score!=null?f.score+'/10':'')}</div><div style="font-weight:600">${esc(qq.q||'')}</div>${f.right?`<div class="ok" style="margin-top:6px;font-size:14px">✓ ${esc(f.right)}</div>`:''}${f.wrong?`<div class="fbk" style="border-color:var(--bad)"><b>Wrong:</b> ${esc(f.wrong)}</div>`:''}${f.missing?`<div class="fbk"><b>Missing:</b> ${esc(f.missing)}</div>`:''}${f.tip?`<div class="muted" style="margin-top:4px"><b>Fix:</b> ${esc(f.tip)}</div>`:''}${f.disputed?'<div class="muted">⏳ You disagreed. It gets re-checked tonight.</div>':`<button class="btn plain" style="margin-top:6px;font-size:13px;padding:5px 10px" data-act="dispute" data-x="${d.id}">I think I was right</button>`}</div>`}).join('')}
     <div class="acts"><button class="btn plain" data-act="fbseen">Got it</button></div></div>`;
   if(lv.text)h+=`<div class="card"><div class="muted">Where you stand${lv.date?' · '+esc(lv.date):''}</div><div style="margin-top:4px">${esc(lv.text)}</div></div>`;
   if(plan)h+=`<div class="card"><div class="muted">Today's topic</div><div class="title">${esc(plan.focus)}</div></div>`;
@@ -248,14 +247,14 @@ function renderReview(){
   keepRev();
   const q=rev.list[rev.i];
   if(!q){const L=rev.log||[];$('#main').innerHTML=`<div class="card"><div class="title">Session done — well done! 🎉</div><div class="muted">${L.length} answered. Tap any to see what you wrote.</div></div>
-    ${L.map((x,i)=>`<details class="card"><summary style="margin:0;color:var(--ink)"><b>${i+1}.</b> ${esc(x.q)} <span class="badge g${x.g}">${GN[x.g]}</span>${x.k!=null?` <span class="badge">${x.k}/${x.n} points</span>`:''}</summary>
+    ${L.map((x,i)=>`<details class="card"><summary style="margin:0;color:var(--ink)"><b>${i+1}.</b> ${esc(x.q)} <span class="badge g${x.g}">${GN[x.g]}</span></summary>
       <div class="muted" style="margin-top:8px">Your answer</div><div style="white-space:pre-wrap">${esc(x.txt||'—')}</div>
-      ${x.miss&&x.miss.length?`<div class="pts">${x.miss.map(m=>`<div class="miss">✗ ${esc(m)}</div>`).join('')}</div>`:''}</details>`).join('')}
+      ${x.miss&&x.miss.length?`<div class="pts">${x.miss.map(m=>`<div class="miss">○ ${esc(m)}</div>`).join('')}</div>`:''}</details>`).join('')}
     <button class="btn wide" data-act="stop">Back to Learn</button>`;return}
   if(rev.done){const d=rev.done;$('#main').innerHTML=`<div class="muted">${rev.i+1} / ${rev.list.length} · saved</div>
     <div class="card"><div class="q">${esc(q.q)}</div>
     <div class="muted" style="margin-top:10px">Your answer</div><div style="white-space:pre-wrap;margin-top:4px">${esc(d.txt||'—')}</div>
-    ${d.c?`<div class="pts"><b>${d.c.k} of ${d.c.n} key points</b>${d.c.res.map(([l,ok])=>`<div class="${ok?'ok':'miss'}">${ok?'✓':'✗'} ${esc(l)}</div>`).join('')}</div>`:''}
+    ${d.c?`<div class="pts"><b>Key points to compare</b>${d.c.res.map(([l,ok])=>`<div class="${ok?'ok':'miss'}">${ok?'✓':'○'} ${esc(l)}</div>`).join('')}<div class="muted" style="font-size:13px;margin-top:4px">○ = I didn't spot these words. That is <b>not</b> a verdict: you may have said it differently. Compare with the model answer; Claude checks the meaning tonight.</div></div>`:''}
     <details><summary>Model answer</summary><div class="ans">${esc(q.a)}</div></details>
     <div class="fbk" style="margin-top:12px">Saved as <b>${GN[d.g]}</b> · ${d.g===0?'it comes back later in this session':`back for revision in ${d.ivl} day${d.ivl>1?'s':''}`}${d.txt.trim()?' · Claude will check it tonight':''}</div>
     <div class="acts">${d.txt.trim()?`<button class="btn ghost" data-act="askclaude">🔍 Explain my mistakes (Claude)</button>`:''}<button class="btn" data-act="next">Next question →</button></div></div>
@@ -264,13 +263,13 @@ function renderReview(){
   <div class="card"><div class="q">${esc(q.q)}</div>
   <textarea id="myans" placeholder="Say it out loud, or tap the 🎤 on the keyboard and dictate…" style="margin-top:12px">${esc(rev.draft||'')}</textarea>
   ${rev.shown?(()=>{const c=cover(q,rev.draft||''),fb=get('rev:'+q.id).fb,G=['Didn\'t know','Shaky','Got it','Easy'];
-   return `${c?`<div class="pts"><b>You covered ${c.k} of ${c.n} key points</b>${c.res.map(([l,ok])=>`<div class="${ok?'ok':'miss'}">${ok?'✓':'✗'} ${esc(l)}</div>`).join('')}</div>`
+   return `${c?`<div class="pts"><b>Key points to compare</b>${c.res.map(([l,ok])=>`<div class="${ok?'ok':'miss'}">${ok?'✓':'○'} ${esc(l)}</div>`).join('')}<div class="muted" style="font-size:13px;margin-top:4px">○ = I didn't spot these words. That is <b>not</b> a verdict: you may have said it differently. Compare with the model answer; Claude checks the meaning tonight.</div></div>`
      :`<div class="muted" style="margin-top:10px">Type or dictate an answer next time and I'll check it point by point.</div>`}
    ${fb&&fb.wrong?`<div class="fbk"><b>Last time (Claude):</b> ${esc(fb.wrong)}${fb.tip?' — '+esc(fb.tip):''}</div>`:''}
-   <details ${c?'':'open'}><summary>Model answer</summary><div class="ans">${esc(q.a)}</div></details>
+   <details open><summary>Model answer</summary><div class="ans">${esc(q.a)}</div></details>
    ${c?`<button class="btn ghost" style="margin-top:10px" data-act="askclaude">🔍 Explain my mistakes (Claude)</button>`:''}
-   <div class="muted" style="margin-top:10px">How well did you know it?${c?' (suggested: outlined)':''}</div>
-   <div class="grade">${G.map((g,i)=>`<button class="g${i} ${c&&c.sug===i?'sug':''}" data-g="${i}">${g}</button>`).join('')}</div>`})()
+   <div class="muted" style="margin-top:10px">How well did you know it? (your call)</div>
+   <div class="grade">${G.map((g,i)=>`<button class="g${i}" data-g="${i}">${g}</button>`).join('')}</div>`})()
   :`<button class="btn wide" style="margin-top:12px" data-act="reveal">Check my answer</button>`}</div>
   <button class="btn plain" data-act="stop">Stop for now</button>`;
 }
@@ -367,8 +366,9 @@ document.addEventListener('click',async e=>{
   if(a==='start'){const {due,fresh}=queue();rev={list:due.concat(fresh),i:0,shown:false};return renderReview()}
   if(a==='reveal'){rev.draft=$('#myans').value;rev.shown=true;return renderReview()}
   if(a==='askclaude'){const q=rev.list[rev.i],c=cover(q,rev.draft||'');
-    const P=`I'm preparing for quant risk interviews. Check my answer like a strict but kind tutor. Hindi-English is fine.\n\nQuestion: ${q.q}\n\nMy answer (dictated): ${rev.draft}\n\nModel answer: ${q.a}\n\nPoints I seem to have missed: ${c?c.res.filter(x=>!x[1]).map(x=>x[0]).join('; ')||'none':''}\n\nDo this: 1) score /10; 2) what I got right in one line; 3) what is WRONG or confused in my thinking (the misconception, not just missing words); 4) explain the fix with intuition first, then the formula; 5) give me a 2-3 sentence interview-ready answer; 6) ask me ONE follow-up question to test the gap and wait for my answer.`;
+    const P=`I'm preparing for quant risk interviews. Check my answer. I rely on you being correct, so accuracy matters more than finding faults. My answer is dictated (Hindi-English, speech-to-text typos like omega for vega), so judge the MEANING, not the wording. Rules: if something I said is correct but phrased differently, say clearly that it is correct. Only call something wrong if it is actually wrong; quote my exact words and say why. If you are not sure, say you are not sure instead of guessing. Missing a point is not the same as being wrong — label it 'missing', not 'wrong'.\n\nQuestion: ${q.q}\n\nMy answer: ${rev.draft}\n\nReference answer: ${q.a}\n\nDo this: 1) score /10; 2) what I got right; 3) anything actually wrong (quoted) vs. only missing; 4) explain the fix with intuition first, then the formula; 5) give me a 2-3 sentence interview-ready answer; 6) ask me ONE follow-up question to test the gap and wait for my answer.`;
     try{await navigator.clipboard.writeText(P);toast('Copied — paste in Claude')}catch(err){}setTimeout(()=>window.open('https://claude.ai/new','_blank'),500);return}
+  if(a==='dispute'){const d=S.docs[b.dataset.x];put(d.id,'review',{fb:{...d.data.fb,disputed:true}});toast('Got it, re-checked tonight');return render()}
   if(a==='fbseen'){docs('review').filter(d=>d.data.fb&&!d.data.fb.seen).forEach(d=>put(d.id,'review',{fb:{...d.data.fb,seen:true}}));return render()}
   if(a==='stop'){rev=null;keepRev();return render()}
   if(a==='next'){rev.done=null;rev.i++;rev.shown=false;rev.draft='';return renderReview()}
