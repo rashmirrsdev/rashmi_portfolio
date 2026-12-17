@@ -287,8 +287,8 @@ function renderLearn(){
   <button class="btn" data-act="start" ${n?'':'disabled'}>${n?'Start':'All done ✓'}</button></div></div>`;
   h+=`<div class="card"><div class="title">Topics — pick what to study</div><div class="muted" style="margin-bottom:4px">Tap a topic to see every question and practise any of them.</div>${Object.entries(TOPICS).map(([k,l])=>{const qs=all.filter(q=>q.topic===k);if(!qs.length)return'';const st=qs.map(qStatus),so=st.filter(x=>x.k==='solid').length,pr=st.filter(x=>x.k==='due'||x.k==='later').length,nw=st.filter(x=>x.k==='new').length;
     return `<button class="topic" data-topic="${k}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${l}</b><span class="muted">${so}/${qs.length} solid ›</span></div><div class="bar" style="margin:6px 0 4px"><i style="width:${100*so/qs.length}%"></i></div><div class="muted" style="font-size:13px">${pr?pr+' practising · ':''}${nw} not started${st.some(x=>x.k==='due')?' · <b style="color:var(--warn)">'+st.filter(x=>x.k==='due').length+' due</b>':''}</div></button>`}).join('')}</div>`;
-  h+=`<div class="card"><div class="title">Study with Claude (voice)</div><div class="muted">Copies a ready prompt with today's topic and your weak spots, then opens Claude. Talk your answers using the mic on the keyboard.</div>
-  <div class="acts"><button class="btn" data-act="claude">Copy prompt & open Claude</button><button class="btn plain" data-act="import">Paste session result</button></div></div>`;
+  h+=`<div class="card"><div class="title">Study with Claude (voice)</div><div class="muted">Opens Claude with a ready prompt (today's topic and your weak spots) already typed in. Just tap Send. Talk your answers using the mic on the keyboard.</div>
+  <div class="acts"><button class="btn" data-act="claude">Open Claude</button><button class="btn plain" data-act="import">Paste session result</button></div></div>`;
   $('#main').innerHTML=h;
 }
 function cover(q,txt){const ps=q.points||[];if(!ps.length||!txt.trim())return null;const t=txt.replace(/[·]/g,' ').replace(/\b(omega|veega|wega)\b/gi,'vega').replace(/\bgama\b/gi,'gamma').replace(/\b(theeta|teta)\b/gi,'theta').replace(/\b(dalta|delt)\b/gi,'delta');
@@ -337,6 +337,12 @@ function grade(g){
   if(g===0)rev.list.push(q);
   rev.log=(rev.log||[]).concat([{q:q.q,g,txt,k:c?c.k:null,n:c?c.n:null,miss:c?c.res.filter(x=>!x[1]).map(x=>x[0]):[]}]);
   rev.draft=txt;rev.done={g,ivl,txt,c};renderReview();
+}
+function openClaude(P){
+  // Prefills the message box via ?q= (Claude does not auto-send; tap Send). Clipboard is a backup.
+  try{navigator.clipboard.writeText(P).catch(()=>{})}catch(e){}
+  window.open('https://claude.ai/new?q='+encodeURIComponent(P),'_blank');
+  toast('Opening Claude: your question is filled in, just tap Send');
 }
 function claudePrompt(){
   const {all}=queue(),weak=all.filter(q=>(get('rev:'+q.id).lapses||0)>0||(get('rev:'+q.id).hist||[]).slice(-1)[0]?.[1]<2).slice(0,6);
@@ -424,7 +430,7 @@ document.addEventListener('click',async e=>{
   if(a==='reveal'){rev.draft=$('#myans').value;rev.shown=true;return renderReview()}
   if(a==='askclaude'){const q=rev.list[rev.i],c=cover(q,rev.draft||'');
     const P=`I'm preparing for quant risk interviews. Check my answer. I rely on you being correct, so accuracy matters more than finding faults. My answer is dictated (Hindi-English, speech-to-text typos like omega for vega), so judge the MEANING, not the wording. Rules: if something I said is correct but phrased differently, say clearly that it is correct. Only call something wrong if it is actually wrong; quote my exact words and say why. If you are not sure, say you are not sure instead of guessing. Missing a point is not the same as being wrong — label it 'missing', not 'wrong'.\n\nQuestion: ${q.q}\n\nMy answer: ${rev.draft}\n\nReference answer: ${q.a}\n\nDo this: 1) score /10; 2) what I got right; 3) anything actually wrong (quoted) vs. only missing; 4) explain the fix with intuition first, then the formula; 5) give me a 2-3 sentence interview-ready answer; 6) ask me ONE follow-up question to test the gap and wait for my answer.`;
-    try{await navigator.clipboard.writeText(P);toast('Copied — paste in Claude')}catch(err){}setTimeout(()=>window.open('https://claude.ai/new','_blank'),500);return}
+    openClaude(P);return}
   if(a==='dispute'){const d=S.docs[b.dataset.x];put(d.id,'review',{fb:{...d.data.fb,disputed:true}});toast('Got it, re-checked tonight');return render()}
   if(a==='fbseen'){docs('review').filter(d=>d.data.fb&&!d.data.fb.seen).forEach(d=>put(d.id,'review',{fb:{...d.data.fb,seen:true}}));return render()}
   if(a==='stop'){rev=null;keepRev();return render()}
@@ -434,7 +440,7 @@ document.addEventListener('click',async e=>{
   if(a==='topicall'||a==='topicweak'){const order={due:0,new:1,later:2,solid:3};let qs=questions().filter(q=>q.topic===topicView);if(a==='topicweak')qs=qs.filter(q=>qStatus(q).k!=='solid');qs.sort((x,y)=>order[qStatus(x).k]-order[qStatus(y).k]);rev={list:qs,i:0,shown:false};return renderReview()}
   if(a==='next'){rev.done=null;rev.i++;rev.shown=false;rev.draft='';return renderReview()}
   if(a==='unfocus'){put('set:focus','setting',{job:''});return render()}
-  if(a==='claude'){try{await navigator.clipboard.writeText(claudePrompt());toast('Prompt copied — paste it in Claude')}catch(err){}setTimeout(()=>location.href='https://claude.ai/new',600);return}
+  if(a==='claude'){openClaude(claudePrompt());return}
   if(a==='import')return importSession();
   if(a==='copyreply'){try{await navigator.clipboard.writeText(get(b.dataset.x).reply);toast('Reply copied')}catch(err){}return}
   if(a==='capsave'){const t=$('#cap').value.trim();if(!t)return;const w=parseWhen(t);put('cap:'+Date.now().toString(36),'capture',{text:t,created:new Date().toISOString(),when:w,status:'open'});toast(w?'Saved — tap 📅 to put it in your calendar':'Saved');return render()}
