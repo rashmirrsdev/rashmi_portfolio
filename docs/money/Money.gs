@@ -10,7 +10,7 @@
 const CODE = 'PASTE_MONEY_CODE';   // mny-…
 const PERSON = 'PASTE_PERSON_ID';  // e.g. rashmi
 const PNAME = 'PASTE_NAME';        // e.g. Rashmi
-const BACKFILL_FROM = '2026/12/01';
+const BACKFILL_FROM = '2026/01/01';  // first run reads every alert from this date (in batches if needed)
 
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
@@ -20,37 +20,51 @@ const QUERY = '-in:spam -in:trash (from:hdfcbank.bank.in OR from:hdfcbank.net OR
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('run').timeBased().everyHours(1).create();
-  run(true);
+  PropertiesService.getScriptProperties().deleteAllProperties();
+  run();
 }
 
-function run(first) {
+function run() {
   const props = PropertiesService.getScriptProperties();
+  const t0 = Date.now(), outOfTime = () => Date.now() - t0 > 4.5 * 60e3;
   const seen = JSON.parse(props.getProperty('seen') || '{}');
-  const q = QUERY + (first === true ? ' after:' + BACKFILL_FROM : ' newer_than:3d');
   const docs = [];
   let skipped = 0;
-  for (let start = 0; start < 1000; start += 100) {
-    const threads = GmailApp.search(q, start, 100);
-    threads.forEach(th => th.getMessages().forEach(m => {
-      const id = m.getId();
-      if (seen[id]) return;
-      seen[id] = Date.now();
-      const t = parseAlert(m.getPlainBody() || m.getBody().replace(/<[^>]+>/g, ' '), m.getSubject(), m.getDate());
-      if (!t) { skipped++; return; }
-      t.who = PERSON; t.wname = PNAME; t.src = 'email';
-      docs.push({ id: 'gm:' + id, kind: 'txn', data: t });
-    }));
-    if (threads.length < 100) break;
+  const take = (m, remember) => {
+    const id = m.getId();
+    if (seen[id]) return;
+    if (remember) seen[id] = Date.now();
+    const t = parseAlert(m.getPlainBody() || m.getBody().replace(/<[^>]+>/g, ' '), m.getSubject(), m.getDate());
+    if (!t) { skipped++; return; }
+    t.who = PERSON; t.wname = PNAME; t.src = 'email';
+    docs.push({ id: 'gm:' + id, kind: 'txn', data: t });
+  };
+
+  // 1. New alerts from the last 3 days (every hour).
+  GmailApp.search(QUERY + ' newer_than:3d', 0, 100).forEach(th => th.getMessages().forEach(m => take(m, true)));
+
+  // 2. One-time backfill of older alerts, continued on the next run if it doesn't finish in time.
+  let bf = props.getProperty('backfill');
+  if (bf !== 'done') {
+    let start = +(bf || 0);
+    while (!outOfTime()) {
+      const threads = GmailApp.search(QUERY + ' after:' + BACKFILL_FROM, start, 50);
+      threads.forEach(th => th.getMessages().forEach(m => take(m, false)));
+      start += threads.length;
+      if (threads.length < 50) { start = 'done'; break; }
+    }
+    props.setProperty('backfill', String(start === 'done' ? 'done' : Math.max(0, start - 5)));
   }
+
   for (let i = 0; i < docs.length; i += 100) {
     UrlFetchApp.fetch(SUPA_URL + '/rest/v1/rpc/money_sync', {
       method: 'post', contentType: 'application/json', headers: { apikey: SUPA_KEY },
       payload: JSON.stringify({ p_space: CODE, p_since: new Date().toISOString(), p_upserts: docs.slice(i, i + 100) }) });
   }
-  const cutoff = Date.now() - 60 * 864e5;
+  const cutoff = Date.now() - 5 * 864e5;   // only recent ids are needed (the hourly search looks back 3 days)
   Object.keys(seen).forEach(k => { if (seen[k] < cutoff) delete seen[k]; });
   props.setProperty('seen', JSON.stringify(seen));
-  console.log(docs.length + ' transactions added, ' + skipped + ' other bank emails ignored');
+  console.log(docs.length + ' transactions sent, ' + skipped + ' other bank emails ignored, backfill: ' + props.getProperty('backfill'));
 }
 
 /** Turns one bank email into {date, amt, payee, acct, via}, or null if it isn't a completed debit. */
