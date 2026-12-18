@@ -137,9 +137,13 @@ const save = () => localStorage.setItem('money', JSON.stringify(S));
     if (S.code && S.code !== h.get('c')) { S.docs = {}; S.pending = {}; S.since = null; }
     S.code = h.get('c');
     if (h.get('p')) S.me = { id: h.get('p'), name: h.get('n') || h.get('p') };
-    save(); history.replaceState(null, '', location.pathname);
+    save();
   }
+  // iOS: without a manifest, Add to Home Screen keeps this exact link (with your code)
+  if ('standalone' in navigator) document.querySelector('link[rel=manifest]')?.remove();
 })();
+const IOS_BROWSER = 'standalone' in navigator && !navigator.standalone;
+const myCode = () => S.code + '|' + S.me.id + '|' + S.me.name;
 
 // ---- data helpers
 const docs = kind => Object.values(S.docs).filter(d => d.kind === kind && !d.del);
@@ -192,7 +196,14 @@ function renderSetup() {
     <p class="mute">Your spending, captured from bank emails and anything you add yourself, shared between the two of you.</p>
     <label>Your name</label><input type="text" id="sName" value="${esc(S.me?.name || '')}" placeholder="e.g. Rashmi">
     <label>Money code (from your partner, or start a new one)</label><input type="text" id="sCode" value="${esc(S.code || '')}" placeholder="mny-…" autocapitalize="off" autocorrect="off">
-    <div class="row" style="margin-top:12px;gap:8px"><button class="btn" id="sGo">Continue</button><button class="btn ghost" id="sNew">Start new</button></div></div>`;
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn" id="sPaste">📋 Paste my code</button><button class="btn ghost" id="sGo">Continue</button><button class="btn ghost" id="sNew">Start new</button></div>
+    <p class="note">Already using Money in Safari? There, tap <b>Copy my code</b>, then come back here and tap <b>Paste my code</b>.</p></div>`;
+  $('#sPaste').onclick = async () => {
+    try { const t = (await navigator.clipboard.readText()).trim(); const [c, id, n] = t.split('|');
+      if (!/^mny-[a-z0-9]{24}$/.test(c)) return toast('No Money code on the clipboard');
+      $('#sCode').value = c; if (n) $('#sName').value = n; if (id && n) { S.code = c; S.me = { id, name: n }; S.since = null; save(); render(); sync(); toast('Welcome back, ' + n) }
+    } catch (e) { toast('Long-press the code box and choose Paste instead') }
+  };
   $('#sNew').onclick = () => { const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; $('#sCode').value = 'mny-' + Array.from(crypto.getRandomValues(new Uint8Array(24)), x => a[x % 36]).join('') };
   $('#sGo').onclick = () => {
     const n = $('#sName').value.trim(), c = $('#sCode').value.trim().toLowerCase();
@@ -219,7 +230,8 @@ function renderHome() {
   const P = people(), split = V.who === 'all' && Object.keys(P).length > 1
     ? Object.keys(P).map(id => [P[id], sums(list.filter(t => t.who === id)).tot]) : [];
   const excl = list.filter(t => !counts(t)).reduce((a, t) => a + +t.amt, 0);
-  $('#main').innerHTML = !list.length ? `<div class="empty">No transactions for ${monName(V.month)} yet.<br><br>Tap <b>+</b> to add one, or set up Gmail auto-capture in Settings.</div>` : `
+  const banner = IOS_BROWSER ? `<div class="card" style="border-color:var(--acc)"><b>📲 Put Money on your home screen</b><p class="note">Tap the <b>Share</b> button below → <b>Add to Home Screen</b>. If the home-screen app shows the welcome page, tap <b>Copy my code</b> here first, then <b>Paste my code</b> there.</p><button class="btn sm" id="cpCode">Copy my code</button></div>` : '';
+  $('#main').innerHTML = banner + (!list.length ? `<div class="empty">No transactions for ${monName(V.month)} yet.<br><br>Tap <b>+</b> to add one, or set up Gmail auto-capture in Settings.</div>` : `
     <div class="card"><div class="mute">Spent ${isNow ? 'so far' : ''} in ${monName(V.month).split(' ')[0]}</div>
       <div class="big">${inr(tot)}</div>
       <div class="mute">${list.filter(counts).length} payments · ${inr(tot / dayN)}/day${diff !== null ? ` · <span class="${diff > 0 ? 'warn' : ''}">${diff > 0 ? '▲' : '▼'} ${Math.abs(diff)}% vs ${isNow ? 'same days of ' : ''}${monName(prevM).split(' ')[0]}</span>` : ''}</div>
@@ -232,7 +244,8 @@ function renderHome() {
     </div>
     <div class="card"><b>Top places</b>
       ${top.map(([v, n, p]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span class="p" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p)} <span class="mute">×${n}</span></span><span class="amt">${inr(v)}</span></div>`).join('')}
-    </div>`;
+    </div>`);
+  if ($('#cpCode')) $('#cpCode').onclick = () => copy(myCode(), 'Code copied: now open Money from your home screen');
   document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { V.cat = b.dataset.cat; V.check = false; V.view = 'list'; render() });
   if ($('#goCheck')) $('#goCheck').onclick = () => { V.check = true; V.cat = null; V.view = 'list'; render() };
 }
@@ -260,7 +273,8 @@ function renderSet() {
       <div class="note">Your ID: <b>${esc(S.me.id)}</b></div></div>
     <div class="card"><b>Share with your partner</b>
       <p class="note">Send this link to your partner on WhatsApp. They open it, type their name, and you'll both see each other's spending. Keep it private: anyone with the link can see your data.</p>
-      <button class="btn sm" id="cpLink">Copy invite link</button></div>
+      <button class="btn sm" id="cpLink">Copy invite link</button> <button class="btn sm ghost" id="cpMine">Copy my code</button>
+      <p class="note">"Copy my code" is for your own second device or the home-screen app (it includes your name).</p></div>
     <div class="card"><b>Gmail auto-capture</b>
       <p class="note">A small read-only Google script reads your HDFC / Axis debit alerts every hour and adds them here, even when your phone and laptop are off. Each person sets it up once in their own Gmail (5 minutes, best done on a laptop):</p>
       <ol class="note" style="padding-left:18px">
@@ -279,6 +293,7 @@ function renderSet() {
       <button class="btn sm ghost" id="syncNow">Sync now</button></div>`;
   $('#nm').onchange = e => { S.me.name = e.target.value.trim() || S.me.name; save(); put('member:' + S.me.id, 'member', { id: S.me.id, name: S.me.name }) };
   $('#cpLink').onclick = () => copy(link, 'Invite link copied');
+  $('#cpMine').onclick = () => copy(myCode(), 'Your code copied');
   $('#cpScript').onclick = async () => {
     try { let s = await (await fetch('Money.gs', { cache: 'no-cache' })).text();
       s = s.replace('PASTE_MONEY_CODE', S.code).replace('PASTE_PERSON_ID', S.me.id).replace('PASTE_NAME', S.me.name.replace(/'/g, ''));
