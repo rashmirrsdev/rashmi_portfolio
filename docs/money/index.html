@@ -168,6 +168,7 @@ function catOf(t) {
   const inc = isIn(t), ok = c => catsFor(inc).some(x => x[0] === c), p = norm(t.payee);
   for (const r of userRules()) if (ok(r.cat) && p.includes(norm(r.match))) return r.cat;
   for (const [re, c] of inc ? DEF_INC : DEF_RULES) if (re.test(t.payee || '') || re.test(t.info || '')) return c;
+  if (inc && DEF_RULES.some(([re, c]) => !/Investments|Card bill/.test(c) && re.test(t.payee || ''))) return 'Refund';   // money back from a shop
   return inc ? 'Other income' : 'Other';
 }
 const catInfo = name => CATS.find(c => c[0] === name) || INC_CATS.find(c => c[0] === name) || [name, '•', '#868e96', 1];
@@ -385,10 +386,15 @@ async function doSync() {
   if (!S.code || !navigator.onLine) return;
   const ups = Object.values(S.pending);
   try {
-    const r = await fetch(SUPA_URL + '/rest/v1/rpc/money_sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPA_KEY },
-      body: JSON.stringify({ p_space: S.code, p_since: S.since || null, p_upserts: ups }) });
-    if (!r.ok) throw new Error(await r.text());
-    const rows = await r.json();
+    // The server hands back at most 1000 rows per call, so read in pages (only the first page sends changes).
+    const rows = [];
+    for (let off = 0; ; off += 1000) {
+      const r = await fetch(SUPA_URL + '/rest/v1/rpc/money_sync?order=updated_at,id&limit=1000&offset=' + off, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPA_KEY },
+        body: JSON.stringify({ p_space: S.code, p_since: S.since || null, p_upserts: off ? [] : ups }) });
+      if (!r.ok) throw new Error(await r.text());
+      const page = await r.json(); rows.push(...page);
+      if (page.length < 1000) break;
+    }
     ups.forEach(u => { if (S.pending[u.id] === u) delete S.pending[u.id] });
     let max = S.since || '';
     rows.forEach(x => { if (!S.pending[x.id]) S.docs[x.id] = { id: x.id, kind: x.kind, data: x.data, del: x.deleted }; if (x.updated_at > max) max = x.updated_at });

@@ -104,13 +104,16 @@ function parseDebit(body, subject, when) {
 }
 function parseCredit(body, subject, when) {
   const s = String(body).replace(/\s+/g, ' ');
-  if (/credit card/i.test(s) && /credited/i.test(s)) return null;   // card bill payments received: already counted as "Card bill"
+  if (/credited to your [^.]{0,40}credit card|credit card (?:ending|no\.?|xx)[^.]{0,60}credited/i.test(s)) return null;   // card bill payments received: already counted as "Card bill"
   const num = x => parseFloat(String(x).replace(/,/g, ''));
   const ymd = (d, m, y) => (String(y).length === 2 ? '20' + y : y) + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
   let m;
   // HDFC: Rs.50000.00 has been successfully credited to your HDFC Bank account ending in 6407. Transaction Details: a. Date: 30-10-26 b. Sender: NAME (VPA: …)
   if ((m = s.match(/Rs\.?\s?([\d,]+(?:\.\d+)?) has been (?:successfully )?credited to your HDFC Bank account ending in (\d{4})\. Transaction Details: a\. Date: (\d{2})-(\d{2})-(\d{2,4}) b\. (?:Sender|Remitter|From)?:? ?(.+?)(?: \(| c\. |$)/i)))
     return { type: 'credit', amt: num(m[1]), acct: 'HDFC ' + m[2], via: 'UPI', payee: m[6].trim(), date: ymd(m[3], m[4], m[5]) };
+  // HDFC (older wording): Rs. 30000.00 is successfully credited to your account **6407 by VPA x@okaxis RAMA SUSHIL on 05-05-26.
+  if ((m = s.match(/Rs\.?\s?([\d,]+(?:\.\d+)?) (?:is|has been) (?:successfully )?credited to your account \*+(\d{4}) by (?:VPA (\S+) (.+?)|(.+?)) on (\d{2})-(\d{2})-(\d{2,4})/i)))
+    return { type: 'credit', amt: num(m[1]), acct: 'HDFC ' + m[2], via: m[3] ? 'UPI' : 'Bank', payee: (m[4] || m[5]).trim(), vpa: m[3] || '', date: ymd(m[6], m[7], m[8]) };
   // Axis: Amount Credited: INR 40000.00 Account Number: XX0426 Date & Time: 30-11-26, … Transaction Info: UPI/P2A/…/KANHA JO/SBIN/…
   if ((m = s.match(/Amount Credited: INR ([\d,]+(?:\.\d+)?) Account Number: (XX\d+) Date & Time: (\d{2})-(\d{2})-(\d{2,4}),.{0,30}?Transaction Info: (.+?) (?:Feel free|If this|Always open)/i)))
     return { type: 'credit', amt: num(m[1]), acct: 'Axis ' + m[2].slice(2), via: axisVia(m[6]), payee: axisPayee(m[6]), info: m[6].trim(), date: ymd(m[3], m[4], m[5]) };
