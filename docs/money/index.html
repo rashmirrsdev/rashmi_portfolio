@@ -166,7 +166,7 @@ function userRules() { return docs('rule').map(r => r.data).filter(r => r.match 
 function catOf(t) {
   if (t.cat) return t.cat;
   const inc = isIn(t), ok = c => catsFor(inc).some(x => x[0] === c), p = norm(t.payee);
-  for (const r of userRules()) if (ok(r.cat) && p.includes(norm(r.match))) return r.cat;
+  for (const r of userRules()) if (ok(r.cat) && (!r.type || r.type === (inc ? 'credit' : 'debit')) && p.includes(norm(r.match))) return r.cat;
   for (const [re, c] of inc ? DEF_INC : DEF_RULES) if (re.test(t.payee || '') || re.test(t.info || '')) return c;
   if (inc && DEF_RULES.some(([re, c]) => !/Investments|Card bill/.test(c) && re.test(t.payee || ''))) return 'Refund';   // money back from a shop
   return inc ? 'Other income' : 'Other';
