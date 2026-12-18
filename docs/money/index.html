@@ -44,6 +44,8 @@ main{padding:0 16px 16px;max-width:560px;margin:0 auto}
 .tx .p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx .s{font-size:12px;color:var(--mute)}
 .tx.chk{border-color:var(--warn)}
+.tx.in .amt,.inc{color:var(--acc)}
+.trio{display:flex;gap:8px;margin-top:10px}.trio>div{flex:1;background:var(--bg);border-radius:10px;padding:8px}.trio b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .tx.ex .amt{color:var(--mute);text-decoration:line-through}
 .day{font-size:13px;color:var(--mute);margin:14px 2px 2px;display:flex;justify-content:space-between}
 .btn{border:0;background:var(--acc);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600}
@@ -103,6 +105,14 @@ const CATS = [
   ['Travel','✈️','#1098ad',1],['Family','👪','#c2255c',1],['Household','🧹','#5c940d',1],['Gifts','🎁','#e64980',1],
   ['Investments','📈','#087f5b',1],['Other','•','#868e96',1],['Card bill','💳','#adb5bd',0],['Self transfer','↔️','#adb5bd',0],
 ];
+// Money coming in: [name, emoji, colour, counts as income?]
+const INC_CATS = [
+  ['Salary','💼','#2f9e44',1],['From family','👪','#c2255c',1],['Refund','↩️','#1971c2',1],['Interest','🏦','#087f5b',1],
+  ['Transfer in','📥','#f08c00',1],['Other income','💰','#868e96',1],['Self transfer','↔️','#adb5bd',0],
+];
+const DEF_INC = [[/salary|sal for|payroll/i,'Salary'],[/refund|reversal|reversed|cashback|chargeback/i,'Refund'],[/interest|int\.? ?pd|int\.? ?cr/i,'Interest']];
+const isIn = t => t.type === 'credit';
+const catsFor = inc => inc ? INC_CATS : CATS;
 // Built-in payee rules (generic merchants only; your own rules live in your data and win over these).
 const DEF_RULES = [
   [/blinkit|zepto|instamart|bigbasket|big basket|dmart|jiomart|grofers|milkbasket|country delight/i,'Groceries'],
@@ -155,13 +165,14 @@ function put(id, kind, data, del) {
 function userRules() { return docs('rule').map(r => r.data).filter(r => r.match && r.cat) }
 function catOf(t) {
   if (t.cat) return t.cat;
-  const p = norm(t.payee);
-  for (const r of userRules()) if (p.includes(norm(r.match))) return r.cat;
-  for (const [re, c] of DEF_RULES) if (re.test(t.payee || '') || re.test(t.info || '')) return c;
-  return 'Other';
+  const inc = isIn(t), ok = c => catsFor(inc).some(x => x[0] === c), p = norm(t.payee);
+  for (const r of userRules()) if (ok(r.cat) && p.includes(norm(r.match))) return r.cat;
+  for (const [re, c] of inc ? DEF_INC : DEF_RULES) if (re.test(t.payee || '') || re.test(t.info || '')) return c;
+  return inc ? 'Other income' : 'Other';
 }
-const catInfo = name => CATS.find(c => c[0] === name) || [name, '•', '#868e96', 1];
-const counts = t => catInfo(catOf(t))[3] === 1;
+const catInfo = name => CATS.find(c => c[0] === name) || INC_CATS.find(c => c[0] === name) || [name, '•', '#868e96', 1];
+const counts = t => !isIn(t) && catInfo(catOf(t))[3] === 1;      // counts as spending
+const earns = t => isIn(t) && catInfo(catOf(t))[3] === 1;        // counts as income
 function people() {
   const m = {};
   docs('txn').forEach(d => { if (d.data.who) m[d.data.who] = d.data.wname || d.data.who });
@@ -229,19 +240,26 @@ function renderHome() {
   const top = Object.values(payees).sort((a, b) => b[0] - a[0]).slice(0, 5);
   const P = people(), split = V.who === 'all' && Object.keys(P).length > 1
     ? Object.keys(P).map(id => [P[id], sums(list.filter(t => t.who === id)).tot]) : [];
-  const excl = list.filter(t => !counts(t)).reduce((a, t) => a + +t.amt, 0);
+  const excl = list.filter(t => !isIn(t) && !counts(t)).reduce((a, t) => a + +t.amt, 0);
+  const ins = list.filter(earns), inTot = ins.reduce((a, t) => a + +t.amt, 0), left = inTot - tot;
+  const inBy = {}; ins.forEach(t => { const c = catOf(t); inBy[c] = (inBy[c] || 0) + +t.amt });
+  const inCats = Object.entries(inBy).sort((a, b) => b[1] - a[1]);
   const banner = IOS_BROWSER ? `<div class="card" style="border-color:var(--acc)"><b>📲 Put Money on your home screen</b><p class="note">Tap the <b>Share</b> button below → <b>Add to Home Screen</b>. If the home-screen app shows the welcome page, tap <b>Copy my code</b> here first, then <b>Paste my code</b> there.</p><button class="btn sm" id="cpCode">Copy my code</button></div>` : '';
   $('#main').innerHTML = banner + (!list.length ? `<div class="empty">No transactions for ${monName(V.month)} yet.<br><br>Tap <b>+</b> to add one, or set up Gmail auto-capture in Settings.</div>` : `
     <div class="card"><div class="mute">Spent ${isNow ? 'so far' : ''} in ${monName(V.month).split(' ')[0]}</div>
       <div class="big">${inr(tot)}</div>
       <div class="mute">${list.filter(counts).length} payments · ${inr(tot / dayN)}/day${diff !== null ? ` · <span class="${diff > 0 ? 'warn' : ''}">${diff > 0 ? '▲' : '▼'} ${Math.abs(diff)}% vs ${isNow ? 'same days of ' : ''}${monName(prevM).split(' ')[0]}</span>` : ''}</div>
       ${excl ? `<div class="note">Not counted: ${inr(excl)} (card bills / self transfers)</div>` : ''}
+      <div class="trio"><div><span class="mute">Money in</span><b class="inc">${inr(inTot)}</b></div><div><span class="mute">Spent</span><b>${inr(tot)}</b></div><div><span class="mute">${left >= 0 ? 'Left over' : 'Overspent'}</span><b class="${left < 0 ? 'warn' : ''}">${inr(Math.abs(left))}</b>${inTot ? `<span class="mute" style="font-size:11px">${Math.round(left / inTot * 100)}% of income</span>` : ''}</div></div>
       ${split.map(([n, v]) => `<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(n)}</span><span class="amt">${inr(v)}</span></div>`).join('')}
     </div>
     ${check.length ? `<button class="tx chk" id="goCheck"><span class="em">👀</span><span class="b"><div class="p">${check.length} to sort</div><div class="s">Uncategorised or needs a check: tap to tidy</div></span><span>›</span></button>` : ''}
     <div class="card"><b>Where it went</b>
       ${cats.map(([c, v]) => { const [n, e, col] = catInfo(c); return `<button class="cat" data-cat="${esc(c)}"><div class="row"><span>${e}</span><span style="flex:1">${esc(n)}</span><span class="amt">${inr(v)}</span><span class="mute" style="width:38px;text-align:right">${Math.round(v / tot * 100)}%</span></div><div class="bar" style="--c:${col}"><i style="width:${v / max * 100}%"></i></div></button>` }).join('')}
     </div>
+    ${inCats.length ? `<div class="card"><b>Money in</b>
+      ${inCats.map(([c, v]) => { const [n, e] = catInfo(c); return `<button class="cat" data-cat="${esc(c)}"><div class="row"><span>${e}</span><span style="flex:1">${esc(n)}</span><span class="amt inc">+${inr(v)}</span></div></button>` }).join('')}
+    </div>` : ''}
     <div class="card"><b>Top places</b>
       ${top.map(([v, n, p]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span class="p" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p)} <span class="mute">×${n}</span></span><span class="amt">${inr(v)}</span></div>`).join('')}
     </div>`);
@@ -259,8 +277,8 @@ function renderList() {
   $('#main').innerHTML = `<input type="search" id="q" placeholder="Search payee, note, amount…" value="${esc(V.q)}" style="margin-top:8px">
     ${V.cat ? `<span class="flt">${catInfo(V.cat)[1]} ${esc(V.cat)} <button class="ib" style="width:22px;height:22px;font-size:12px" id="clr">✕</button></span>` : ''}
     ${V.check ? `<span class="flt">👀 To sort <button class="ib" style="width:22px;height:22px;font-size:12px" id="clr">✕</button></span>` : ''}
-    ${Object.entries(days).map(([d, ts]) => `<div class="day"><span>${new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${inr(ts.filter(counts).reduce((a, t) => a + +t.amt, 0))}</span></div>
-      ${ts.map(t => { const c = catOf(t), [, e] = catInfo(c); return `<button class="tx ${t.check ? 'chk' : ''} ${counts(t) ? '' : 'ex'}" data-id="${esc(t._id)}"><span class="em">${e}</span><span class="b"><div class="p">${esc(t.payee || '(no name)')}</div><div class="s">${esc(c)} · ${esc(t.src === 'email' ? t.acct || t.via : (t.via || 'Added'))}${t.note ? ' · ' + esc(t.note) : ''}${V.who === 'all' && Object.keys(P).length > 1 ? ' · ' + esc(P[t.who] || t.wname || '') : ''}</div></span><span class="amt">${inr2(t.amt)}</span></button>` }).join('')}`).join('') || '<div class="empty">Nothing here.</div>'}`;
+    ${Object.entries(days).map(([d, ts]) => `<div class="day"><span>${new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${(i => i ? `<span class="inc">+${inr(i)}</span> · ` : '')(ts.filter(isIn).reduce((a, t) => a + +t.amt, 0))}${inr(ts.filter(counts).reduce((a, t) => a + +t.amt, 0))}</span></div>
+      ${ts.map(t => { const c = catOf(t), [, e] = catInfo(c); return `<button class="tx ${t.check ? 'chk' : ''} ${isIn(t) ? 'in' : counts(t) ? '' : 'ex'}" data-id="${esc(t._id)}"><span class="em">${e}</span><span class="b"><div class="p">${esc(t.payee || '(no name)')}</div><div class="s">${esc(c)} · ${esc(t.src === 'email' ? t.acct || t.via : (t.via || 'Added'))}${t.note ? ' · ' + esc(t.note) : ''}${V.who === 'all' && Object.keys(P).length > 1 ? ' · ' + esc(P[t.who] || t.wname || '') : ''}</div></span><span class="amt">${isIn(t) ? '+' : ''}${inr2(t.amt)}</span></button>` }).join('')}`).join('') || '<div class="empty">Nothing here.</div>'}`;
   $('#q').oninput = e => { V.q = e.target.value; const p = e.target.selectionStart; renderList(); $('#q').focus(); $('#q').setSelectionRange(p, p) };
   if ($('#clr')) $('#clr').onclick = () => { V.cat = null; V.check = false; render() };
   document.querySelectorAll('[data-id]').forEach(b => b.onclick = () => edit(b.dataset.id));
@@ -301,7 +319,7 @@ function renderSet() {
   };
   document.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => { const r = S.docs[b.dataset.rule]; put(r.id, 'rule', r.data, true); render() });
   $('#exp').onclick = () => {
-    const rows = [['date', 'amount', 'payee', 'category', 'account', 'person', 'note']].concat(txns(V.month, V.who).map(t => [t.date, t.amt, t.payee, catOf(t), t.acct || t.via || '', people()[t.who] || '', t.note || '']));
+    const rows = [['date', 'amount', 'payee', 'category', 'account', 'person', 'note', 'type']].concat(txns(V.month, V.who).map(t => [t.date, isIn(t) ? t.amt : -t.amt, t.payee, catOf(t), t.acct || t.via || '', people()[t.who] || '', t.note || '', isIn(t) ? 'in' : 'out']));
     const csv = rows.map(r => r.map(x => /[",\n]/.test(x) ? '"' + String(x).replace(/"/g, '""') + '"' : x).join(',')).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'money-' + V.month + '.csv'; a.click();
   };
@@ -322,28 +340,36 @@ function renderSet() {
 function edit(id) {
   const d = id ? S.docs[id] : null, t = d ? d.data : { date: today(), via: 'UPI', who: S.me.id };
   const cur = d ? catOf(t) : null, fromMail = t.src === 'email';
-  let cat = cur;
-  $('#sheet').innerHTML = `<h2>${d ? 'Edit' : 'Add expense'}</h2>
+  let cat = cur, inc = isIn(t);
+  const chips = () => catsFor(inc).map(([n, e]) => `<button class="chip ${n === cat ? 'on' : ''}" data-c="${esc(n)}">${e} ${esc(n)}</button>`).join('');
+  $('#sheet').innerHTML = `<h2>${d ? 'Edit' : 'Add'}</h2>
+    <div class="seg" id="eT" style="margin-bottom:10px"><button data-t="out">− Money out</button><button data-t="in">+ Money in</button></div>
     <input type="number" inputmode="decimal" class="amtin" id="eA" placeholder="₹ 0" value="${d ? esc(t.amt) : ''}">
-    <label>What / where</label><input type="text" id="eP" value="${esc(t.payee || '')}" placeholder="e.g. vegetables, auto, chai">
-    <label>Category</label><div class="chips" id="eC">${CATS.map(([n, e]) => `<button class="chip ${n === cat ? 'on' : ''}" data-c="${esc(n)}">${e} ${esc(n)}</button>`).join('')}</div>
+    <label id="ePl">What / where</label><input type="text" id="eP" value="${esc(t.payee || '')}" placeholder="e.g. vegetables, auto, chai">
+    <label>Category</label><div class="chips" id="eC"></div>
     <label style="display:${d ? 'flex' : 'none'};gap:8px;align-items:center;color:var(--ink)" id="eRw"><input type="checkbox" id="eR" ${fromMail ? 'checked' : ''}> Always use this category for "<span id="eRp">${esc(t.payee || '')}</span>"</label>
     <div class="row" style="gap:10px"><div style="flex:1"><label>Date</label><input type="date" id="eD" value="${esc(t.date)}"></div>
-      <div style="flex:1"><label>Paid by</label><select id="eV">${['UPI', 'Cash', 'Card', 'Bank'].map(v => `<option ${v === t.via ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+      <div style="flex:1"><label id="eVl">Paid by</label><select id="eV">${['UPI', 'Cash', 'Card', 'Bank'].map(v => `<option ${v === t.via ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
     <label>Note (optional)</label><input type="text" id="eN" value="${esc(t.note || '')}">
     ${fromMail ? `<div class="note">From ${esc(t.acct || 'bank')} email${t.info ? ' · ' + esc(t.info) : ''}${t.check ? ' · <span class="warn">please check the name and category</span>' : ''}</div>` : ''}
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn" id="eS" style="flex:1">Save</button>${d ? '<button class="btn danger" id="eX">Delete</button>' : ''}<button class="btn ghost" id="eQ">Cancel</button></div>`;
+  const setT = v => { inc = v; $('#eT').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.t === 'in') === inc));
+    if (cat && !catsFor(inc).some(c => c[0] === cat)) cat = null; $('#eC').innerHTML = chips();
+    $('#ePl').textContent = inc ? 'From (who paid you)' : 'What / where'; $('#eP').placeholder = inc ? 'e.g. salary, Kanha, refund' : 'e.g. vegetables, auto, chai';
+    $('#eVl').textContent = inc ? 'Received by' : 'Paid by' };
+  setT(inc); $('#eT').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setT(b.dataset.t === 'in') };
   $('#eC').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; $('#eC').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); $('#eRw').style.display = 'flex' };
   $('#eP').oninput = e => $('#eRp').textContent = e.target.value;
   $('#eQ').onclick = close;
   if ($('#eX')) $('#eX').onclick = () => { if (confirm('Delete this transaction?')) { put(id, 'txn', t, true); close(); render() } };
   $('#eS').onclick = () => {
     const amt = parseFloat($('#eA').value); if (!(amt > 0)) return toast('Enter an amount');
-    const payee = $('#eP').value.trim(), data = { amt, payee, date: $('#eD').value || today(), via: $('#eV').value, note: $('#eN').value.trim() };
+    const payee = $('#eP').value.trim(), data = { amt, payee, date: $('#eD').value || today(), via: $('#eV').value, note: $('#eN').value.trim(), type: inc ? 'credit' : 'debit' };
     if (!payee && !cat) return toast('Add what it was for, or pick a category');
-    if (cat && (cat !== cur || !d)) data.cat = cat;
+    if (cat && (cat !== cur || !d || inc !== isIn(t))) data.cat = cat;
+    else if (d && inc !== isIn(t)) data.cat = '';
     if (d && t.check && (cat || payee !== t.payee)) data.check = false;
-    if (!d) Object.assign(data, { who: S.me.id, wname: S.me.name, src: 'manual', ts: Date.now(), cat: cat || catOf({ payee }) });
+    if (!d) Object.assign(data, { who: S.me.id, wname: S.me.name, src: 'manual', ts: Date.now(), cat: cat || catOf({ payee, type: data.type }) });
     put(id || 'm:' + uid(), 'txn', data);
     if (d && cat && $('#eR').checked && payee) put('rule:' + slug(payee), 'rule', { match: payee, cat });
     close(); render(); toast('Saved');

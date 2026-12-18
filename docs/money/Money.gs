@@ -1,6 +1,6 @@
 /**
  * Money: Gmail bank-alert reader. Runs in Google Apps Script under your own Google account.
- * Every hour it reads new HDFC / Axis debit alerts and adds them to the Money app.
+ * Every hour it reads new HDFC / Axis debit and credit alerts and adds them to the Money app.
  * READ-ONLY on Gmail: it never sends, labels or deletes anything.
  *
  * Setup (5 min): script.google.com → New project → paste this whole file →
@@ -15,7 +15,7 @@ const BACKFILL_FROM = '2026/01/01';  // first run reads every alert from this da
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
 const QUERY = '-in:spam -in:trash (from:hdfcbank.bank.in OR from:hdfcbank.net OR from:axis.bank.in OR from:axisbank.com) ' +
-  '(debited OR spent) -subject:(statement OR offer OR loan OR emi)';
+  '(debited OR spent OR credited) -subject:(statement OR offer OR loan OR emi OR reward OR cashback OR points)';
 
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
@@ -67,8 +67,13 @@ function run() {
   console.log(docs.length + ' transactions sent, ' + skipped + ' other bank emails ignored, backfill: ' + props.getProperty('backfill'));
 }
 
-/** Turns one bank email into {date, amt, payee, acct, via}, or null if it isn't a completed debit. */
+/** Turns one bank email into {date, amt, payee, acct, via, type}, or null if it isn't a completed debit or credit. */
 function parseAlert(body, subject, when) {
+  const t = parseDebit(body, subject, when) || parseCredit(body, subject, when);
+  if (t) t.type = t.type || 'debit';
+  return t;
+}
+function parseDebit(body, subject, when) {
   const s = String(body).replace(/\s+/g, ' ');
   const num = x => parseFloat(String(x).replace(/,/g, ''));
   const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
@@ -94,12 +99,30 @@ function parseAlert(body, subject, when) {
   // Anything else that clearly reports a completed debit: keep it, flagged for a check in the app.
   if (!/will be debited|upcoming|reminder|due/i.test(s) &&
       (m = s.match(/(?:Rs\.?|INR|₹)\s?([\d,]+(?:\.\d+)?)\s+(?:is|has been|was)\s+(?:debited|spent)/i)))
-    return { amt: num(m[1]), acct: /axis/i.test(s) ? 'Axis' : 'HDFC', via: 'Bank', payee: 'Check: ' + String(subject).slice(0, 60), date: fallbackDate(), check: true };
+    return { amt: num(m[1]), acct: /axis/i.test(String(subject)) ? 'Axis' : 'HDFC', via: 'Bank', payee: 'Check: ' + String(subject).slice(0, 60), date: fallbackDate(), check: true };
+  return null;
+}
+function parseCredit(body, subject, when) {
+  const s = String(body).replace(/\s+/g, ' ');
+  if (/credit card/i.test(s) && /credited/i.test(s)) return null;   // card bill payments received: already counted as "Card bill"
+  const num = x => parseFloat(String(x).replace(/,/g, ''));
+  const ymd = (d, m, y) => (String(y).length === 2 ? '20' + y : y) + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  let m;
+  // HDFC: Rs.50000.00 has been successfully credited to your HDFC Bank account ending in 6407. Transaction Details: a. Date: 30-10-26 b. Sender: NAME (VPA: …)
+  if ((m = s.match(/Rs\.?\s?([\d,]+(?:\.\d+)?) has been (?:successfully )?credited to your HDFC Bank account ending in (\d{4})\. Transaction Details: a\. Date: (\d{2})-(\d{2})-(\d{2,4}) b\. (?:Sender|Remitter|From)?:? ?(.+?)(?: \(| c\. |$)/i)))
+    return { type: 'credit', amt: num(m[1]), acct: 'HDFC ' + m[2], via: 'UPI', payee: m[6].trim(), date: ymd(m[3], m[4], m[5]) };
+  // Axis: Amount Credited: INR 40000.00 Account Number: XX0426 Date & Time: 30-11-26, … Transaction Info: UPI/P2A/…/KANHA JO/SBIN/…
+  if ((m = s.match(/Amount Credited: INR ([\d,]+(?:\.\d+)?) Account Number: (XX\d+) Date & Time: (\d{2})-(\d{2})-(\d{2,4}),.{0,30}?Transaction Info: (.+?) (?:Feel free|If this|Always open)/i)))
+    return { type: 'credit', amt: num(m[1]), acct: 'Axis ' + m[2].slice(2), via: axisVia(m[6]), payee: axisPayee(m[6]), info: m[6].trim(), date: ymd(m[3], m[4], m[5]) };
+  // Other completed credits: keep, flagged for a check.
+  if (!/will be credited|upcoming|reward|points/i.test(s) && (m = s.match(/(?:Rs\.?|INR|₹)\s?([\d,]+(?:\.\d+)?)\s+(?:is|has been|was)\s+(?:successfully\s+)?credited/i)))
+    return { type: 'credit', amt: num(m[1]), acct: /axis/i.test(String(subject)) ? 'Axis' : 'HDFC', via: 'Bank', payee: 'Check: ' + String(subject).slice(0, 60), date: Utilities.formatDate(when, 'Asia/Kolkata', 'yyyy-MM-dd'), check: true };
   return null;
 }
 function axisVia(info) { return /^UPI/i.test(info) ? 'UPI' : /^(NEFT|IMPS|RTGS)/i.test(info) ? 'Bank' : /^(POS|ECOM)/i.test(info) ? 'Card' : 'Bank'; }
 function axisPayee(info) {
   const parts = String(info).split('/').map(x => x.trim()).filter(Boolean);
+  if (/^UPI$/i.test(parts[0]) && parts[3] && /[a-z]{2}/i.test(parts[3])) return parts[3];
   const named = parts.filter(p => /[a-z]{2}/i.test(p) && !/^(UPI|P2A|P2M|IMPS|NEFT|RTGS|POS|ECOM|MB|IB)$/i.test(p));
   return (named.length ? named[named.length - 1] : parts[0] || info).trim();
 }
