@@ -36,7 +36,7 @@ function run() {
     if (remember) seen[id] = Date.now();
     const t = parseAlert(m.getPlainBody() || m.getBody().replace(/<[^>]+>/g, ' '), m.getSubject(), m.getDate());
     if (!t) { skipped++; return; }
-    t.who = PERSON; t.wname = PNAME; t.src = 'email';
+    t.who = PERSON; t.wname = PNAME; t.src = 'email'; t.check = !!t.check;
     docs.push({ id: 'gm:' + id, kind: 'txn', data: t });
   };
 
@@ -78,6 +78,10 @@ function parseAlert(body, subject, when) {
   // HDFC UPI: Rs.731.00 is debited from your account ending 6407 towards VPA xx@hdfcbank (BLINKIT) on 18-12-26.
   if ((m = s.match(/Rs\.?\s?([\d,]+(?:\.\d+)?) is debited from your account ending (\d{4}) towards VPA (\S+) \(([^)]*)\) on (\d{2})-(\d{2})-(\d{2,4})/i)))
     return { amt: num(m[1]), acct: 'HDFC ' + m[2], via: 'UPI', payee: (m[4] || m[3]).trim(), vpa: m[3], date: ymd(m[5], m[6], m[7]) };
+  // HDFC UPI (other wording): Rs.89.00 has been debited from account 6407 to VPA kajay@okhdfcbank ANUSHKA SONKAR on 06-05-26.
+  //                           Rs.45000.00 has been debited from account 6407 to account *0881 on 30-11-26.
+  if ((m = s.match(/Rs\.?\s?([\d,]+(?:\.\d+)?) has been debited from account (\d{4}) to (?:VPA (\S+) (.+?)|account (\S+)) on (\d{2})-(\d{2})-(\d{2,4})/i)))
+    return { amt: num(m[1]), acct: 'HDFC ' + m[2], via: 'UPI', payee: m[4] ? m[4].trim() : 'Bank account ' + m[5].replace(/\*+/, '*'), vpa: m[3] || '', date: ymd(m[6], m[7], m[8]) };
   // HDFC credit card: Rs. 1303.00 has been debited from your HDFC Bank Credit Card ending 8056 towards ASSPL on 12 Dec, 2026
   if ((m = s.match(/Rs\.?\s?([\d,]+(?:\.\d+)?) (?:has been|is) (?:debited|spent) (?:from|on) your HDFC Bank Credit Card ending (\d{4}) (?:towards|at) (.+?) on (\d{1,2}) (\w{3})\w*,? (\d{4})/i)))
     return { amt: num(m[1]), acct: 'HDFC Card ' + m[2], via: 'Card', payee: m[3].trim(), date: ymd(m[4], MON[m[5].toLowerCase()], m[6]) };
