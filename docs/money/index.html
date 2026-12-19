@@ -119,6 +119,7 @@ const DEF_INC = [[/salary|sal for|payroll/i,'Salary'],[/refund|reversal|reversed
 const isIn = t => t.type === 'credit';
 // Built-in payee rules (generic merchants only; your own rules live in your data and win over these).
 const DEF_RULES = [
+  [/flight/i,'Travel'],
   [/blinkit|zepto|instamart|bigbasket|big basket|dmart|jiomart|grofers|milkbasket|country delight/i,'Groceries'],
   [/swiggy|zomato|cafe|café|restaurant|dining|popeyes|kfc|mcdonald|domino|pizza|starbucks|chai|bakery|mithai|sweets|chat cent|biryani|eatclub|dhaba/i,'Dining out'],
   [/uber|ola |olacabs|rapido|irctc|metro|parking|fastag|petrol|fuel|indian oil|hpcl|bpcl|shell|redbus|centrio mall/i,'Transport'],
@@ -131,6 +132,8 @@ const DEF_RULES = [
   [/hotel|makemytrip|goibibo|airbnb|oyo|indigo|air india|vistara|akasa|cleartrip|yatra|ixigo/i,'Travel'],
 ];
 const $ = s => document.querySelector(s);
+// Opens the bank email in Gmail (the Gmail app or gmail.com, whichever your phone uses).
+const mailUrl = id => 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const inr2 = n => '₹' + (+n).toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -340,9 +343,9 @@ function renderSet() {
     <div class="card" id="gmail"><b>Gmail auto-capture</b>
       ${hl ? `<p class="note">Last read your Gmail: <b>${ago}</b>.</p>
         ${hl.skipped?.length ? `<p class="note warn">These bank emails looked like payments but couldn't be read. Open each in Gmail and add it with <b>+</b> if it was a real payment:</p>
-          ${hl.skipped.slice().reverse().map(x => `<div class="mute" style="padding:4px 0;border-bottom:1px solid var(--line)">${esc(x.d)} · ${esc(x.s)}</div>`).join('')}` : '<p class="note">Every bank alert it found in the last 30 days was read. ✓</p>'}`
+          ${hl.skipped.slice().reverse().map(x => `<div class="mute" style="padding:6px 0;border-bottom:1px solid var(--line)">${esc(x.d)} · ${esc(x.s)}${x.id ? ` <a href="${mailUrl(x.id)}" target="_blank" rel="noopener" style="color:var(--acc);white-space:nowrap">Open email ↗</a>` : ''}</div>`).join('')}` : '<p class="note">Every bank alert it found in the last 30 days was read. ✓</p>'}`
         : '<p class="note warn">Not reporting in yet. If you set it up before 19 Dec, paste the new script (below) over the old one and run <b>setup</b> again.</p>'}
-      <p class="note">A small read-only Google script reads your HDFC / Axis debit alerts every hour and adds them here, even when your phone and laptop are off. Each person sets it up once in their own Gmail (5 minutes, best done on a laptop):</p>
+      <p class="note">A small read-only Google script reads your HDFC / Axis / ICICI alerts (accounts and credit cards) every hour and adds them here, even when your phone and laptop are off. Each person sets it up once in their own Gmail (5 minutes, best done on a laptop):</p>
       <ol class="note" style="padding-left:18px">
         <li>Tap <b>Copy my script</b> below (it already has your code and name filled in).</li>
         <li>Open <b>script.google.com</b> → <b>New project</b>, delete what's there and paste.</li>
@@ -411,7 +414,7 @@ function edit(id) {
       <div style="flex:1"><label>Time</label><input type="time" id="eTm" value="${esc(t0)}"></div></div>
     <div class="row" style="gap:10px"><div style="flex:1"><label id="eVl">Paid by</label><select id="eV">${['UPI', 'Cash', 'Card', 'Bank'].map(v => `<option ${v === t.via ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
     <label>Note (optional)</label><input type="text" id="eN" value="${esc(t.note || '')}">
-    ${fromMail ? `<div class="note">From ${esc(t.acct || 'bank')} email${t.info ? ' · ' + esc(t.info) : ''}${t.check ? ' · <span class="warn">please check the name and category</span>' : ''}</div>` : ''}
+    ${fromMail ? `<div class="note">From ${esc(t.acct || 'bank')} email${t.info ? ' · ' + esc(t.info) : ''}${t.check ? ' · <span class="warn">please check the name and category</span>' : ''} · <a href="${mailUrl(id.replace(/^gm:/, ''))}" target="_blank" rel="noopener" style="color:var(--acc)">Open the email ↗</a></div>` : ''}
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn" id="eS" style="flex:1">Save</button>${d ? '<button class="btn danger" id="eX">Delete</button>' : ''}<button class="btn ghost" id="eQ">Cancel</button></div>`;
   const setT = v => { inc = v; $('#eT').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.t === 'in') === inc));
     if (cat && !catsFor(inc).some(c => c[0] === cat)) cat = null; $('#eC').innerHTML = chips();

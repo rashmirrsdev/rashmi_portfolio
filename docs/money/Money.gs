@@ -1,6 +1,6 @@
 /**
  * Money: Gmail bank-alert reader. Runs in Google Apps Script under your own Google account.
- * Every hour it reads new HDFC / Axis debit and credit alerts (with the time they arrived) and adds them to the Money app.
+ * Every hour it reads new HDFC / Axis / ICICI debit, credit and card alerts (with the time they arrived) and adds them to the Money app.
  * Running setup again is safe: transactions already in Money are never re-sent, only missing times are filled in.
  * READ-ONLY on Gmail: it never sends, labels or deletes anything.
  *
@@ -15,8 +15,8 @@ const BACKFILL_FROM = '2026/01/01';  // first run reads every alert from this da
 
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
-const QUERY = '-in:spam -in:trash (from:hdfcbank.bank.in OR from:hdfcbank.net OR from:axis.bank.in OR from:axisbank.com) ' +
-  '(debited OR spent OR credited) -subject:(statement OR offer OR loan OR emi OR reward OR cashback OR points)';
+const QUERY = '-in:spam -in:trash (from:hdfcbank.bank.in OR from:hdfcbank.net OR from:axis.bank.in OR from:axisbank.com OR from:icici.bank.in OR from:icicibank.com) ' +
+  '(debited OR spent OR credited OR "used for a transaction") -subject:(statement OR offer OR loan OR emi OR reward OR cashback OR points)';
 
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
@@ -42,7 +42,12 @@ function run() {
     }
     if (seen[mid]) return;
     if (remember) seen[mid] = Date.now();
-    const t = parseAlert(m.getPlainBody() || m.getBody().replace(/<[^>]+>/g, ' '), m.getSubject(), m.getDate());
+    // Read the email both ways: some banks send only formatted (HTML) mail, and Google's plain-text version
+    // of it marks bold words with * (e.g. "Rs. 2238.89* has been debited"), which hides the amount.
+    const html = String(m.getBody() || '').replace(/<(br|\/p|\/div|\/td|\/li)[^>]*>/gi, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    const plain = String(m.getPlainBody() || '').replace(/\*/g, ' ');
+    const t = parseAlert(html, m.getSubject(), m.getDate()) || parseAlert(plain, m.getSubject(), m.getDate());
     if (!t) {
       if (!unread.some(x => x.id === mid)) unread.push({ id: mid, d: Utilities.formatDate(m.getDate(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm'), s: String(m.getSubject()).slice(0, 90) });
       return;
@@ -70,7 +75,7 @@ function run() {
   // 3. A heartbeat for the app: when this last ran, and the bank emails from the last 30 days it couldn't read.
   const month = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), 'Asia/Kolkata', 'yyyy-MM-dd');
   unread = unread.filter(x => x.d >= month).slice(-25);
-  docs.push({ id: 'health:' + PERSON, kind: 'setting', data: { who: PERSON, at: new Date().toISOString(), skipped: unread.map(x => ({ d: x.d, s: x.s })), backfill: props.getProperty('backfill') } });
+  docs.push({ id: 'health:' + PERSON, kind: 'setting', data: { who: PERSON, at: new Date().toISOString(), skipped: unread.map(x => ({ id: x.id, d: x.d, s: x.s })), backfill: props.getProperty('backfill') } });
 
   for (let i = 0; i < docs.length; i += 100) {
     UrlFetchApp.fetch(SUPA_URL + '/rest/v1/rpc/money_sync', {
@@ -120,6 +125,9 @@ function parseDebit(body, subject, when) {
   // HDFC credit card: Rs. 1303.00 has been debited from your HDFC Bank Credit Card ending 8056 towards ASSPL on 12 Dec, 2026
   if ((m = s.match(/Rs\.?\s?([\d,]+(?:\.\d+)?) (?:has been|is) (?:debited|spent) (?:from|on) your HDFC Bank Credit Card ending (\d{4}) (?:towards|at) (.+?) on (\d{1,2}) (\w{3})\w*,? (\d{4})/i)))
     return { amt: num(m[1]), acct: 'HDFC Card ' + m[2], via: 'Card', payee: m[3].trim(), date: ymd(m[4], MON[m[5].toLowerCase()], m[6]) };
+  // ICICI credit card: Your ICICI Bank Credit Card XX1004 has been used for a transaction of INR 2503.00 on Dec 12, 2026 at 03:50:06. Info: AMAZON PAY IN E COMMERCE.
+  if ((m = s.match(/ICICI Bank Credit Card (XX\d+) has been used for a transaction of (?:INR|Rs\.?) ?([\d,]+(?:\.\d+)?) on (\w{3})\w* (\d{1,2}),? (\d{4})(?: at [\d:]+)?\. Info: (.+?)\. (?:The Available|Available|If)/i)))
+    return { amt: num(m[2]), acct: 'ICICI Card ' + m[1].slice(2), via: 'Card', payee: m[6].trim(), date: ymd(m[4], MON[m[3].toLowerCase()], m[5]) };
   // Axis (new style): Amount Debited: INR 127.00 Account Number: XX0426 Date & Time: 19-11-26, ... Transaction Info: UPI/P2A/…/NAME
   if ((m = s.match(/Amount Debited: INR ([\d,]+(?:\.\d+)?) Account Number: (XX\d+) Date & Time: (\d{2})-(\d{2})-(\d{2,4}),.{0,30}?Transaction Info: (.+?) (?:If this|To block|Always open)/i)))
     return { amt: num(m[1]), acct: 'Axis ' + m[2].slice(2), via: axisVia(m[6]), payee: axisPayee(m[6]), info: m[6].trim(), date: ymd(m[3], m[4], m[5]) };
@@ -129,7 +137,7 @@ function parseDebit(body, subject, when) {
   // Anything else that clearly reports a completed debit: keep it, flagged for a check in the app.
   if (!/will be debited|upcoming|reminder|due/i.test(s) &&
       (m = s.match(/(?:Rs\.?|INR|₹)\s?([\d,]+(?:\.\d+)?)\s+(?:is|has been|was)\s+(?:debited|spent)/i)))
-    return { amt: num(m[1]), acct: /axis/i.test(String(subject)) ? 'Axis' : 'HDFC', via: 'Bank', payee: 'Check: ' + String(subject).slice(0, 60), date: fallbackDate(), check: true };
+    return { amt: num(m[1]), acct: /axis/i.test(String(subject)) ? 'Axis' : /icici/i.test(String(subject)) ? 'ICICI' : 'HDFC', via: 'Bank', payee: 'Check: ' + String(subject).slice(0, 60), date: fallbackDate(), check: true };
   return null;
 }
 function parseCredit(body, subject, when) {
