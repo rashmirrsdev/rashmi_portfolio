@@ -20,6 +20,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 body{padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font-family:inherit;color:inherit;font-size:16px}
+button{touch-action:manipulation}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 16px 6px;max-width:560px;margin:0 auto}
 .hd{display:flex;align-items:center;gap:8px}
 .hd h1{font-size:20px;margin:0;flex:1;text-align:center}
@@ -45,7 +46,7 @@ main{padding:0 16px 16px;max-width:560px;margin:0 auto}
 .tx .s{font-size:12px;color:var(--mute)}
 .tx.chk{border-color:var(--warn)}
 .tx.in .amt,.inc{color:var(--acc)}
-.trio{display:flex;gap:8px;margin-top:10px}.trio>div{flex:1;background:var(--bg);border-radius:10px;padding:8px}.trio b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.trio{display:flex;gap:6px;margin-top:10px}.trio>div{flex:1;min-width:0;background:var(--bg);border-radius:10px;padding:8px 6px}.trio .mute{font-size:12px}.trio b{display:block;font-size:15px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 .tx.ex .amt{color:var(--mute);text-decoration:line-through}
 .day{font-size:13px;color:var(--mute);margin:14px 2px 2px;display:flex;justify-content:space-between}
 .btn{border:0;background:var(--acc);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600}
@@ -62,7 +63,7 @@ nav button.on{color:var(--acc)}
 .open .sheet-bg{display:block}.open .sheet{transform:none}
 .sheet h2{margin:0 0 10px;font-size:18px}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
-input[type=text],input[type=date],input[type=number],input[type=search],textarea,select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px}
+input[type=text],input[type=date],input[type=time],input[type=number],input[type=search],textarea,select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px}
 .amtin{font-size:28px!important;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 10px;font-size:14px}
@@ -98,21 +99,22 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--ca
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
 
-// Categories: [name, emoji, colour, counts as spending?]
-const CATS = [
+// Categories: [name, emoji, colour, kind, part of]  kind 1 = counts as spending / income, 2 = saved or invested, 0 = not counted
+const BASE_CATS = [
   ['Groceries','🛒','#2f9e44',1],['Dining out','🍽️','#e8590c',1],['Rent','🏠','#5f3dc4',1],['Bills','💡','#1971c2',1],
   ['Transport','🚕','#f08c00',1],['Shopping','🛍️','#d6336c',1],['Health','💊','#0c8599',1],['Subscriptions','🔁','#7048e8',1],
   ['Travel','✈️','#1098ad',1],['Family','👪','#c2255c',1],['Household','🧹','#5c940d',1],['Gifts','🎁','#e64980',1],
-  ['Investments','📈','#087f5b',1],['Other','•','#868e96',1],['Card bill','💳','#adb5bd',0],['Self transfer','↔️','#adb5bd',0],
+  ['Investments','📈','#087f5b',2],['Other','•','#868e96',1],['Card bill','💳','#adb5bd',0],['Self transfer','↔️','#adb5bd',0],
 ];
-// Money coming in: [name, emoji, colour, counts as income?]
-const INC_CATS = [
+// Money coming in
+const BASE_INC = [
   ['Salary','💼','#2f9e44',1],['From family','👪','#c2255c',1],['Refund','↩️','#1971c2',1],['Interest','🏦','#087f5b',1],
   ['Transfer in','📥','#f08c00',1],['Other income','💰','#868e96',1],['Self transfer','↔️','#adb5bd',0],
 ];
+const KINDS = [[[1, 'counts as spending'], [2, 'saving / investment'], [0, 'not counted (transfers)']], [[1, 'counts as income'], [0, "not income (someone's share, transfers)"]]];
+const PAL = ['#2f9e44','#e8590c','#5f3dc4','#1971c2','#f08c00','#d6336c','#0c8599','#7048e8','#1098ad','#c2255c','#5c940d','#087f5b'];
 const DEF_INC = [[/salary|sal for|payroll/i,'Salary'],[/refund|reversal|reversed|cashback|chargeback/i,'Refund'],[/interest|int\.? ?pd|int\.? ?cr/i,'Interest']];
 const isIn = t => t.type === 'credit';
-const catsFor = inc => inc ? INC_CATS : CATS;
 // Built-in payee rules (generic merchants only; your own rules live in your data and win over these).
 const DEF_RULES = [
   [/blinkit|zepto|instamart|bigbasket|big basket|dmart|jiomart|grofers|milkbasket|country delight/i,'Groceries'],
@@ -137,7 +139,7 @@ const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 let S = JSON.parse(localStorage.getItem('money') || '{}');
 S.docs ||= {}; S.pending ||= {};
-const V = { view: 'home', month: today().slice(0, 7), who: 'all', cat: null, q: '', check: false };
+const V = { view: 'home', month: today().slice(0, 7), who: 'all', cat: null, q: '', check: false, day: null };
 const save = () => localStorage.setItem('money', JSON.stringify(S));
 
 // ---- link join: …/money/#c=mny-…&p=rashmi&n=Rashmi
@@ -160,20 +162,29 @@ const docs = kind => Object.values(S.docs).filter(d => d.kind === kind && !d.del
 function put(id, kind, data, del) {
   const cur = S.docs[id] || { id, kind, data: {} };
   const d = { ...cur, kind, data: { ...cur.data, ...data }, del: !!del };
-  S.docs[id] = d; S.pending[id] = { id, kind, data: d.data, del: !!del }; save(); sync();
+  S.docs[id] = d; S.pending[id] = { id, kind, data: d.data, del: !!del }; bust(); save(); sync();
 }
-function userRules() { return docs('rule').map(r => r.data).filter(r => r.match && r.cat) }
+// Lookups that scan every doc are remembered until something changes.
+const memo = {}, bust = () => { for (const k in memo) delete memo[k] };
+const once = (k, f) => k in memo ? memo[k] : (memo[k] = f());
+// Rules that name an amount (e.g. Kanha's ₹40,000) are tried before the general ones.
+const userRules = () => once('rules', () => docs('rule').map(r => r.data).filter(r => r.match && r.cat).sort((a, b) => !!b.amt - !!a.amt));
+// Your own categories (Settings or "＋ New" while editing) go just before "Other".
+const myCats = inc => once('cats' + inc, () => docs('cat').map(d => d.data).filter(c => c.name && !!c.inc === inc)
+  .map(c => [c.name, c.emoji || '•', PAL[[...c.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PAL.length], +(c.kind ?? 1), c.group || '']));
+const catsFor = inc => { const b = inc ? BASE_INC : BASE_CATS, k = b.findIndex(c => /^Other/.test(c[0])); return [...b.slice(0, k), ...myCats(inc), ...b.slice(k)] };
 function catOf(t) {
   if (t.cat) return t.cat;
   const inc = isIn(t), ok = c => catsFor(inc).some(x => x[0] === c), p = norm(t.payee);
-  for (const r of userRules()) if (ok(r.cat) && (!r.type || r.type === (inc ? 'credit' : 'debit')) && p.includes(norm(r.match))) return r.cat;
+  for (const r of userRules()) if (ok(r.cat) && (!r.type || r.type === (inc ? 'credit' : 'debit')) && (!r.amt || +r.amt === +t.amt) && p.includes(norm(r.match))) return r.cat;
   for (const [re, c] of inc ? DEF_INC : DEF_RULES) if (re.test(t.payee || '') || re.test(t.info || '')) return c;
   if (inc && DEF_RULES.some(([re, c]) => !/Investments|Card bill/.test(c) && re.test(t.payee || ''))) return 'Refund';   // money back from a shop
   return inc ? 'Other income' : 'Other';
 }
-const catInfo = name => CATS.find(c => c[0] === name) || INC_CATS.find(c => c[0] === name) || [name, '•', '#868e96', 1];
+const catInfo = name => catsFor(false).find(c => c[0] === name) || catsFor(true).find(c => c[0] === name) || [name, '•', '#868e96', 1];
 const counts = t => !isIn(t) && catInfo(catOf(t))[3] === 1;      // counts as spending
 const earns = t => isIn(t) && catInfo(catOf(t))[3] === 1;        // counts as income
+const saves = t => !isIn(t) && catInfo(catOf(t))[3] === 2;       // saved / invested (RD, FD, funds)
 function people() {
   const m = {};
   docs('txn').forEach(d => { if (d.data.who) m[d.data.who] = d.data.wname || d.data.who });
@@ -184,8 +195,12 @@ function people() {
 function txns(month, who) {
   return docs('txn').map(d => ({ ...d.data, _id: d.id }))
     .filter(t => (!month || (t.date || '').startsWith(month)) && (who === 'all' || !who || t.who === who))
-    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.ts || 0) - (a.ts || 0));
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || tOf(b).localeCompare(tOf(a)) || (b.ts || 0) - (a.ts || 0));
 }
+// Time of day: from the bank email, or for things you add, the time you chose (older entries: when you added them).
+const tOf = t => t.time || (t.src === 'manual' && t.ts ? new Date(t.ts + 5.5 * 36e5).toISOString().slice(11, 16) : '');
+const fmtT = hm => { if (!hm) return ''; const [h, m] = hm.split(':'); return ((+h + 11) % 12 + 1) + ':' + m + (+h < 12 ? ' am' : ' pm') };
+const dayName = d => new Date(d + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 const shiftMonth = (m, k) => { const d = new Date(m + '-15'); d.setMonth(d.getMonth() + k); return d.toISOString().slice(0, 7) };
 const monName = m => new Date(m + '-15').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 
@@ -241,52 +256,78 @@ function renderHome() {
   const top = Object.values(payees).sort((a, b) => b[0] - a[0]).slice(0, 5);
   const P = people(), split = V.who === 'all' && Object.keys(P).length > 1
     ? Object.keys(P).map(id => [P[id], sums(list.filter(t => t.who === id)).tot]) : [];
-  const excl = list.filter(t => !isIn(t) && !counts(t)).reduce((a, t) => a + +t.amt, 0);
-  const ins = list.filter(earns), inTot = ins.reduce((a, t) => a + +t.amt, 0), left = inTot - tot;
+  const excl = list.filter(t => !isIn(t) && !counts(t) && !saves(t)).reduce((a, t) => a + +t.amt, 0);
+  const inv = list.filter(saves).reduce((a, t) => a + +t.amt, 0);
+  const ins = list.filter(earns), inTot = ins.reduce((a, t) => a + +t.amt, 0), left = inTot - tot - inv;
+  // Saved & invested, with other people's shares added in (e.g. UBI RD = your ₹45,000 + Kanha's ₹40,000)
+  const pots = {};
+  list.filter(saves).forEach(t => { const c = catOf(t); (pots[c] ||= { mine: 0, more: {} }).mine += +t.amt });
+  list.filter(t => isIn(t) && catInfo(catOf(t))[4]).forEach(t => { const [n, , , , g] = catInfo(catOf(t)), p = pots[g] ||= { mine: 0, more: {} }; p.more[n] = (p.more[n] || 0) + +t.amt });
+  // Day by day
+  const dd = {};
+  list.forEach(t => { const x = dd[t.date] ||= [0, 0, 0]; if (counts(t)) { x[0] += +t.amt; x[1]++ } else if (earns(t)) x[2] += +t.amt });
+  const days = Object.entries(dd).sort((a, b) => b[0].localeCompare(a[0])), dmax = Math.max(1, ...days.map(d => d[1][0]));
+  // Gmail reader: did it run lately, and were there bank emails it couldn't read?
+  const hl = S.docs['health:' + S.me.id]?.data, hAge = hl ? (Date.now() - new Date(hl.at)) / 36e5 : null;
+  const unread = (hl?.skipped || []).filter(x => (x.d || '').startsWith(V.month));
   const inBy = {}; ins.forEach(t => { const c = catOf(t); inBy[c] = (inBy[c] || 0) + +t.amt });
   const inCats = Object.entries(inBy).sort((a, b) => b[1] - a[1]);
   const banner = IOS_BROWSER ? `<div class="card" style="border-color:var(--acc)"><b>📲 Put Money on your home screen</b><p class="note">Tap the <b>Share</b> button below → <b>Add to Home Screen</b>. If the home-screen app shows the welcome page, tap <b>Copy my code</b> here first, then <b>Paste my code</b> there.</p><button class="btn sm" id="cpCode">Copy my code</button></div>` : '';
-  $('#main').innerHTML = banner + (!list.length ? `<div class="empty">No transactions for ${monName(V.month)} yet.<br><br>Tap <b>+</b> to add one, or set up Gmail auto-capture in Settings.</div>` : `
+  const health = hl && hAge > 3 ? `<div class="card" style="border-color:var(--warn)"><b class="warn">Gmail reader hasn't run since ${new Date(hl.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</b><p class="note">New bank alerts won't show up until it runs again. Open script.google.com → your Money project → Triggers to check it.</p></div>`
+    : unread.length ? `<button class="tx chk" id="goHealth"><span class="em">📭</span><span class="b"><div class="p">${unread.length} bank email${unread.length > 1 ? 's' : ''} couldn't be read</div><div class="s">Might be missing payments: tap to see which</div></span><span>›</span></button>` : '';
+  $('#main').innerHTML = banner + health + (!list.length ? `<div class="empty">No transactions for ${monName(V.month)} yet.<br><br>Tap <b>+</b> to add one, or set up Gmail auto-capture in Settings.</div>` : `
     <div class="card"><div class="mute">Spent ${isNow ? 'so far' : ''} in ${monName(V.month).split(' ')[0]}</div>
       <div class="big">${inr(tot)}</div>
       <div class="mute">${list.filter(counts).length} payments · ${inr(tot / dayN)}/day${diff !== null ? ` · <span class="${diff > 0 ? 'warn' : ''}">${diff > 0 ? '▲' : '▼'} ${Math.abs(diff)}% vs ${isNow ? 'same days of ' : ''}${monName(prevM).split(' ')[0]}</span>` : ''}</div>
       ${excl ? `<div class="note">Not counted: ${inr(excl)} (card bills / self transfers)</div>` : ''}
-      <div class="trio"><div><span class="mute">Money in</span><b class="inc">${inr(inTot)}</b></div><div><span class="mute">Spent</span><b>${inr(tot)}</b></div><div><span class="mute">${left >= 0 ? 'Left over' : 'Overspent'}</span><b class="${left < 0 ? 'warn' : ''}">${inr(Math.abs(left))}</b>${inTot ? `<span class="mute" style="font-size:11px">${Math.round(left / inTot * 100)}% of income</span>` : ''}</div></div>
+      <div class="trio"><div><span class="mute">Money in</span><b class="inc">${inr(inTot)}</b></div><div><span class="mute">Spent</span><b>${inr(tot)}</b></div>${inv ? `<div><span class="mute">Invested</span><b>${inr(inv)}</b></div>` : ''}<div><span class="mute">${left >= 0 ? 'Left over' : 'Overspent'}</span><b class="${left < 0 ? 'warn' : ''}">${inr(Math.abs(left))}</b>${inTot && left >= 0 ? `<span class="mute" style="font-size:11px">${Math.round(left / inTot * 100)}% of income</span>` : ''}</div></div>
       ${split.map(([n, v]) => `<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(n)}</span><span class="amt">${inr(v)}</span></div>`).join('')}
     </div>
     ${check.length ? `<button class="tx chk" id="goCheck"><span class="em">👀</span><span class="b"><div class="p">${check.length} to sort</div><div class="s">Uncategorised or needs a check: tap to tidy</div></span><span>›</span></button>` : ''}
     <div class="card"><b>Where it went</b>
       ${cats.map(([c, v]) => { const [n, e, col] = catInfo(c); return `<button class="cat" data-cat="${esc(c)}"><div class="row"><span>${e}</span><span style="flex:1">${esc(n)}</span><span class="amt">${inr(v)}</span><span class="mute" style="width:38px;text-align:right">${Math.round(v / tot * 100)}%</span></div><div class="bar" style="--c:${col}"><i style="width:${v / max * 100}%"></i></div></button>` }).join('')}
     </div>
+    ${Object.keys(pots).length ? `<div class="card"><b>Saved &amp; invested</b>
+      ${Object.entries(pots).map(([c, p]) => { const [n, e] = catInfo(c), more = Object.entries(p.more), all = p.mine + more.reduce((a, x) => a + x[1], 0);
+        return `<button class="cat" data-cat="${esc(c)}"><div class="row"><span>${e}</span><span style="flex:1">${esc(n)}</span><span class="amt">${inr(all)}</span></div>${more.length ? `<div class="mute" style="margin-left:26px">Yours ${inr(p.mine)}${more.map(([k, v]) => ` + ${esc(k)} ${inr(v)}`).join('')}</div>` : ''}</button>` }).join('')}
+    </div>` : ''}
     ${inCats.length ? `<div class="card"><b>Money in</b>
       ${inCats.map(([c, v]) => { const [n, e] = catInfo(c); return `<button class="cat" data-cat="${esc(c)}"><div class="row"><span>${e}</span><span style="flex:1">${esc(n)}</span><span class="amt inc">+${inr(v)}</span></div></button>` }).join('')}
     </div>` : ''}
     <div class="card"><b>Top places</b>
       ${top.map(([v, n, p]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span class="p" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p)} <span class="mute">×${n}</span></span><span class="amt">${inr(v)}</span></div>`).join('')}
+    </div>
+    <div class="card"><b>Day by day</b> <span class="mute">(spending; tap a day)</span>
+      ${days.map(([d, [v, n, i]]) => `<button class="cat" data-day="${d}"><div class="row"><span style="width:110px">${dayName(d)}</span><span class="mute" style="flex:1">${n ? n + ' payment' + (n > 1 ? 's' : '') : i ? '' : 'transfers only'}${i ? `${n ? ' · ' : ''}<span class="inc">+${inr(i)}</span>` : ''}</span><span class="amt">${inr(v)}</span></div><div class="bar"><i style="width:${v / dmax * 100}%"></i></div></button>`).join('')}
     </div>`);
   if ($('#cpCode')) $('#cpCode').onclick = () => copy(myCode(), 'Code copied: now open Money from your home screen');
-  document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { V.cat = b.dataset.cat; V.check = false; V.view = 'list'; render() });
+  document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { V.cat = b.dataset.cat; V.check = false; V.day = null; V.view = 'list'; render() });
   if ($('#goCheck')) $('#goCheck').onclick = () => { V.check = true; V.cat = null; V.view = 'list'; render() };
+  if ($('#goHealth')) $('#goHealth').onclick = () => { V.view = 'set'; render(); setTimeout(() => $('#gmail')?.scrollIntoView({ behavior: 'smooth' }), 50) };
+  document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { V.day = b.dataset.day; V.cat = null; V.check = false; V.view = 'list'; render(); scrollTo(0, 0) });
 }
 function renderList() {
   let list = txns(V.month, V.who);
   if (V.cat) list = list.filter(t => catOf(t) === V.cat);
   if (V.check) list = list.filter(t => t.check || catOf(t) === 'Other');
+  if (V.day) list = list.filter(t => t.date === V.day);
   if (V.q) { const q = norm(V.q); list = list.filter(t => norm([t.payee, t.note, catOf(t), t.acct, t.amt].join(' ')).includes(q)) }
   const P = people(), days = {};
   list.forEach(t => (days[t.date] ||= []).push(t));
   $('#main').innerHTML = `<input type="search" id="q" placeholder="Search payee, note, amount…" value="${esc(V.q)}" style="margin-top:8px">
     ${V.cat ? `<span class="flt">${catInfo(V.cat)[1]} ${esc(V.cat)} <button class="ib" style="width:22px;height:22px;font-size:12px" id="clr">✕</button></span>` : ''}
     ${V.check ? `<span class="flt">👀 To sort <button class="ib" style="width:22px;height:22px;font-size:12px" id="clr">✕</button></span>` : ''}
-    ${Object.entries(days).map(([d, ts]) => `<div class="day"><span>${new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span>${(i => i ? `<span class="inc">+${inr(i)}</span> · ` : '')(ts.filter(isIn).reduce((a, t) => a + +t.amt, 0))}${inr(ts.filter(counts).reduce((a, t) => a + +t.amt, 0))}</span></div>
-      ${ts.map(t => { const c = catOf(t), [, e] = catInfo(c); return `<button class="tx ${t.check ? 'chk' : ''} ${isIn(t) ? 'in' : counts(t) ? '' : 'ex'}" data-id="${esc(t._id)}"><span class="em">${e}</span><span class="b"><div class="p">${esc(t.payee || '(no name)')}</div><div class="s">${esc(c)} · ${esc(t.src === 'email' ? t.acct || t.via : (t.via || 'Added'))}${t.note ? ' · ' + esc(t.note) : ''}${V.who === 'all' && Object.keys(P).length > 1 ? ' · ' + esc(P[t.who] || t.wname || '') : ''}</div></span><span class="amt">${isIn(t) ? '+' : ''}${inr2(t.amt)}</span></button>` }).join('')}`).join('') || '<div class="empty">Nothing here.</div>'}`;
+    ${V.day ? `<span class="flt">📅 ${dayName(V.day)} <button class="ib" style="width:22px;height:22px;font-size:12px" id="clr">✕</button></span>` : ''}
+    ${Object.entries(days).map(([d, ts]) => `<div class="day"><span>${dayName(d)}</span><span>${(i => i ? `<span class="inc">+${inr(i)}</span> · ` : '')(ts.filter(isIn).reduce((a, t) => a + +t.amt, 0))}${inr(ts.filter(counts).reduce((a, t) => a + +t.amt, 0))}</span></div>
+      ${ts.map(t => { const c = catOf(t), [, e] = catInfo(c); return `<button class="tx ${t.check ? 'chk' : ''} ${isIn(t) ? 'in' : counts(t) || saves(t) ? '' : 'ex'}" data-id="${esc(t._id)}"><span class="em">${e}</span><span class="b"><div class="p">${esc(t.payee || '(no name)')}</div><div class="s">${tOf(t) ? fmtT(tOf(t)) + ' · ' : ''}${esc(c)} · ${esc(t.src === 'email' ? t.acct || t.via : (t.via || 'Added'))}${t.note ? ' · ' + esc(t.note) : ''}${V.who === 'all' && Object.keys(P).length > 1 ? ' · ' + esc(P[t.who] || t.wname || '') : ''}</div></span><span class="amt">${isIn(t) ? '+' : ''}${inr2(t.amt)}</span></button>` }).join('')}`).join('') || '<div class="empty">Nothing here.</div>'}`;
   $('#q').oninput = e => { V.q = e.target.value; const p = e.target.selectionStart; renderList(); $('#q').focus(); $('#q').setSelectionRange(p, p) };
-  if ($('#clr')) $('#clr').onclick = () => { V.cat = null; V.check = false; render() };
+  document.querySelectorAll('#clr').forEach(b => b.onclick = () => { V.cat = null; V.check = false; V.day = null; render() });
   document.querySelectorAll('[data-id]').forEach(b => b.onclick = () => edit(b.dataset.id));
 }
 function renderSet() {
   const link = location.origin + location.pathname + '#c=' + S.code;
-  const rules = docs('rule');
+  const rules = docs('rule'), myC = docs('cat');
+  const hl = S.docs['health:' + S.me.id]?.data, ago = hl ? new Date(hl.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   $('#main').innerHTML = `
     <div class="card"><b>You</b><label>Name</label><input type="text" id="nm" value="${esc(S.me.name)}">
       <div class="note">Your ID: <b>${esc(S.me.id)}</b></div></div>
@@ -294,17 +335,25 @@ function renderSet() {
       <p class="note">Send this link to your partner on WhatsApp. They open it, type their name, and you'll both see each other's spending. Keep it private: anyone with the link can see your data.</p>
       <button class="btn sm" id="cpLink">Copy invite link</button> <button class="btn sm ghost" id="cpMine">Copy my code</button>
       <p class="note">"Copy my code" is for your own second device or the home-screen app (it includes your name).</p></div>
-    <div class="card"><b>Gmail auto-capture</b>
+    <div class="card" id="gmail"><b>Gmail auto-capture</b>
+      ${hl ? `<p class="note">Last read your Gmail: <b>${ago}</b>.</p>
+        ${hl.skipped?.length ? `<p class="note warn">These bank emails looked like payments but couldn't be read. Open each in Gmail and add it with <b>+</b> if it was a real payment:</p>
+          ${hl.skipped.slice().reverse().map(x => `<div class="mute" style="padding:4px 0;border-bottom:1px solid var(--line)">${esc(x.d)} · ${esc(x.s)}</div>`).join('')}` : '<p class="note">Every bank alert it found in the last 30 days was read. ✓</p>'}`
+        : '<p class="note warn">Not reporting in yet. If you set it up before 19 Dec, paste the new script (below) over the old one and run <b>setup</b> again.</p>'}
       <p class="note">A small read-only Google script reads your HDFC / Axis debit alerts every hour and adds them here, even when your phone and laptop are off. Each person sets it up once in their own Gmail (5 minutes, best done on a laptop):</p>
       <ol class="note" style="padding-left:18px">
         <li>Tap <b>Copy my script</b> below (it already has your code and name filled in).</li>
         <li>Open <b>script.google.com</b> → <b>New project</b>, delete what's there and paste.</li>
-        <li>In the toolbar choose <b>setup</b> → <b>Run</b> → allow access. It reads this month's alerts straight away, then every hour.</li>
+        <li>In the toolbar choose <b>setup</b> → <b>Run</b> → allow access. It reads this year's alerts straight away, then every hour.</li>
       </ol>
+      <p class="note">Updating an old script? Paste the new one over it and run <b>setup</b> again. It's safe: it only fills in what's missing (like times) and never undoes your edits.</p>
       <button class="btn sm" id="cpScript">Copy my script</button></div>
+    <div class="card"><b>Your categories</b> <span class="mute">(${myC.length})</span>
+      <p class="note">Add one with <b>＋ New</b> while editing a transaction.</p>
+      ${myC.map(c => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(c.data.emoji || '•')} ${esc(c.data.name)} <span class="mute">· ${c.data.inc ? 'money in' : 'money out'}, ${KINDS[c.data.inc ? 1 : 0].find(k => k[0] === +(c.data.kind ?? 1))?.[1] || ''}${c.data.group ? ', part of ' + esc(c.data.group) : ''}</span></span><button class="btn danger sm" data-cdel="${esc(c.id)}">Remove</button></div>`).join('') || '<div class="mute">None yet.</div>'}</div>
     <div class="card"><b>Your category rules</b> <span class="mute">(${rules.length})</span>
       <p class="note">Created when you tick "always" while changing a category.</p>
-      ${rules.map(r => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(r.data.match)} → ${esc(r.data.cat)}</span><button class="btn danger sm" data-rule="${esc(r.id)}">Remove</button></div>`).join('') || '<div class="mute">None yet.</div>'}</div>
+      ${rules.map(r => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(r.data.match)}${r.data.amt ? ' (' + inr2(r.data.amt) + ' only)' : ''} → ${esc(r.data.cat)}</span><button class="btn danger sm" data-rule="${esc(r.id)}">Remove</button></div>`).join('') || '<div class="mute">None yet.</div>'}</div>
     <div class="card"><b>Import / export</b>
       <p class="note">Export this month as CSV for your old app or a spreadsheet. Import a CSV (date, amount, payee, category) to add rows from a bank statement.</p>
       <div class="row"><button class="btn sm ghost" id="exp">Export ${monName(V.month).split(' ')[0]}</button><label class="btn sm ghost" style="margin:0;color:var(--acc)">Import CSV<input type="file" id="imp" accept=".csv,text/csv" hidden></label></div></div>
@@ -318,6 +367,7 @@ function renderSet() {
       s = s.replace('PASTE_MONEY_CODE', S.code).replace('PASTE_PERSON_ID', S.me.id).replace('PASTE_NAME', S.me.name.replace(/'/g, ''));
       copy(s, 'Script copied: paste it in script.google.com') } catch (e) { toast('Could not load the script, check your connection') }
   };
+  document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { const c = S.docs[b.dataset.cdel]; if (confirm(`Remove the category "${c.data.name}"? Transactions in it keep the name.`)) { put(c.id, 'cat', c.data, true); render() } });
   document.querySelectorAll('[data-rule]').forEach(b => b.onclick = () => { const r = S.docs[b.dataset.rule]; put(r.id, 'rule', r.data, true); render() });
   $('#exp').onclick = () => {
     const rows = [['date', 'amount', 'payee', 'category', 'account', 'person', 'note', 'type']].concat(txns(V.month, V.who).map(t => [t.date, isIn(t) ? t.amt : -t.amt, t.payee, catOf(t), t.acct || t.via || '', people()[t.who] || '', t.note || '', isIn(t) ? 'in' : 'out']));
@@ -342,15 +392,22 @@ function edit(id) {
   const d = id ? S.docs[id] : null, t = d ? d.data : { date: today(), via: 'UPI', who: S.me.id };
   const cur = d ? catOf(t) : null, fromMail = t.src === 'email';
   let cat = cur, inc = isIn(t);
-  const chips = () => catsFor(inc).map(([n, e]) => `<button class="chip ${n === cat ? 'on' : ''}" data-c="${esc(n)}">${e} ${esc(n)}</button>`).join('');
+  const chips = () => catsFor(inc).map(([n, e]) => `<button class="chip ${n === cat ? 'on' : ''}" data-c="${esc(n)}">${e} ${esc(n)}</button>`).join('') + '<button class="chip" data-new="1" style="border-style:dashed">＋ New</button>';
+  const t0 = d ? tOf(t) : new Date(Date.now() + 5.5 * 36e5).toISOString().slice(11, 16);
   $('#sheet').innerHTML = `<h2>${d ? 'Edit' : 'Add'}</h2>
     <div class="seg" id="eT" style="margin-bottom:10px"><button data-t="out">− Money out</button><button data-t="in">+ Money in</button></div>
     <input type="number" inputmode="decimal" class="amtin" id="eA" placeholder="₹ 0" value="${d ? esc(t.amt) : ''}">
     <label id="ePl">What / where</label><input type="text" id="eP" value="${esc(t.payee || '')}" placeholder="e.g. vegetables, auto, chai">
     <label>Category</label><div class="chips" id="eC"></div>
+    <div class="card" id="eNw" style="display:none;margin-top:8px"><b>New category</b>
+      <div class="row" style="gap:8px;margin-top:8px"><input type="text" id="nE" placeholder="🍱" style="width:58px;flex:none;text-align:center"><input type="text" id="nN" placeholder="Name, e.g. Office meals"></div>
+      <label>How should it count?</label><select id="nK"></select>
+      <div id="nGw"><label>Part of which saving? (optional)</label><select id="nG"></select></div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" id="nS">Add category</button><button class="btn sm ghost" id="nQ">Cancel</button></div></div>
     <label style="display:${d ? 'flex' : 'none'};gap:8px;align-items:center;color:var(--ink)" id="eRw"><input type="checkbox" id="eR" ${fromMail ? 'checked' : ''}> Always use this category for "<span id="eRp">${esc(t.payee || '')}</span>"</label>
-    <div class="row" style="gap:10px"><div style="flex:1"><label>Date</label><input type="date" id="eD" value="${esc(t.date)}"></div>
-      <div style="flex:1"><label id="eVl">Paid by</label><select id="eV">${['UPI', 'Cash', 'Card', 'Bank'].map(v => `<option ${v === t.via ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+    <div class="row" style="gap:10px"><div style="flex:1.4"><label>Date</label><input type="date" id="eD" value="${esc(t.date)}"></div>
+      <div style="flex:1"><label>Time</label><input type="time" id="eTm" value="${esc(t0)}"></div></div>
+    <div class="row" style="gap:10px"><div style="flex:1"><label id="eVl">Paid by</label><select id="eV">${['UPI', 'Cash', 'Card', 'Bank'].map(v => `<option ${v === t.via ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
     <label>Note (optional)</label><input type="text" id="eN" value="${esc(t.note || '')}">
     ${fromMail ? `<div class="note">From ${esc(t.acct || 'bank')} email${t.info ? ' · ' + esc(t.info) : ''}${t.check ? ' · <span class="warn">please check the name and category</span>' : ''}</div>` : ''}
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn" id="eS" style="flex:1">Save</button>${d ? '<button class="btn danger" id="eX">Delete</button>' : ''}<button class="btn ghost" id="eQ">Cancel</button></div>`;
@@ -359,13 +416,30 @@ function edit(id) {
     $('#ePl').textContent = inc ? 'From (who paid you)' : 'What / where'; $('#eP').placeholder = inc ? 'e.g. salary, Kanha, refund' : 'e.g. vegetables, auto, chai';
     $('#eVl').textContent = inc ? 'Received by' : 'Paid by' };
   setT(inc); $('#eT').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setT(b.dataset.t === 'in') };
-  $('#eC').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; $('#eC').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); $('#eRw').style.display = 'flex' };
+  const newCat = () => {
+    $('#eNw').style.display = ''; $('#nN').value = ''; $('#nE').value = '';
+    $('#nK').innerHTML = KINDS[inc ? 1 : 0].map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+    const pots = catsFor(false).filter(c => c[3] === 2).map(c => c[0]);
+    $('#nG').innerHTML = '<option value="">No</option>' + pots.map(n => `<option>${esc(n)}</option>`).join('');
+    const showG = () => $('#nGw').style.display = inc && $('#nK').value === '0' && pots.length ? '' : 'none';
+    $('#nK').onchange = showG; showG(); setTimeout(() => $('#nN').focus(), 50);
+  };
+  $('#nQ').onclick = () => $('#eNw').style.display = 'none';
+  $('#nS').onclick = () => {
+    const name = $('#nN').value.trim().replace(/\s+/g, ' '); if (!name) return toast('Type a name');
+    const have = catsFor(inc).find(c => norm(c[0]) === norm(name));
+    if (!have) put('cat:' + (inc ? 'in:' : 'out:') + slug(name), 'cat', { name, emoji: $('#nE').value.trim() || '•', inc, kind: +$('#nK').value, group: $('#nGw').style.display === 'none' ? '' : $('#nG').value });
+    cat = have ? have[0] : name; $('#eC').innerHTML = chips(); $('#eNw').style.display = 'none'; if (d) $('#eRw').style.display = 'flex';
+    toast(have ? 'Already there: picked it' : 'Category added');
+  };
+  $('#eC').onclick = e => { if (e.target.closest('[data-new]')) return newCat(); const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; $('#eC').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); $('#eRw').style.display = 'flex' };
   $('#eP').oninput = e => $('#eRp').textContent = e.target.value;
   $('#eQ').onclick = close;
   if ($('#eX')) $('#eX').onclick = () => { if (confirm('Delete this transaction?')) { put(id, 'txn', t, true); close(); render() } };
   $('#eS').onclick = () => {
     const amt = parseFloat($('#eA').value); if (!(amt > 0)) return toast('Enter an amount');
     const payee = $('#eP').value.trim(), data = { amt, payee, date: $('#eD').value || today(), via: $('#eV').value, note: $('#eN').value.trim(), type: inc ? 'credit' : 'debit' };
+    if ($('#eTm').value !== (t0 || '')) data.time = $('#eTm').value;
     if (!payee && !cat) return toast('Add what it was for, or pick a category');
     if (cat && (cat !== cur || !d || inc !== isIn(t))) data.cat = cat;
     else if (d && inc !== isIn(t)) data.cat = '';
@@ -398,7 +472,7 @@ async function doSync() {
     ups.forEach(u => { if (S.pending[u.id] === u) delete S.pending[u.id] });
     let max = S.since || '';
     rows.forEach(x => { if (!S.pending[x.id]) S.docs[x.id] = { id: x.id, kind: x.kind, data: x.data, del: x.deleted }; if (x.updated_at > max) max = x.updated_at });
-    S.since = max; S.lastSync = Date.now(); save();
+    S.since = max; S.lastSync = Date.now(); bust(); save();
     if (rows.length && !$('#sh').classList.contains('open')) render();
   } catch (e) { console.warn('sync failed', e) }
 }
@@ -406,10 +480,10 @@ function copy(text, msg) { navigator.clipboard.writeText(text).then(() => toast(
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200) }
 
 // ---- wiring
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { V.view = b.dataset.v; if (V.view !== 'list') { V.cat = null; V.check = false } render(); scrollTo(0, 0) });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { V.view = b.dataset.v; if (V.view !== 'list') { V.cat = null; V.check = false; V.day = null } render(); scrollTo(0, 0) });
 $('#people').onclick = e => { const b = e.target.closest('[data-who]'); if (b) { V.who = b.dataset.who; render() } };
-$('#prev').onclick = () => { V.month = shiftMonth(V.month, -1); render() };
-$('#next').onclick = () => { V.month = shiftMonth(V.month, 1); render() };
+$('#prev').onclick = () => { V.month = shiftMonth(V.month, -1); V.day = null; render() };
+$('#next').onclick = () => { V.month = shiftMonth(V.month, 1); V.day = null; render() };
 $('#fab').onclick = () => edit(null);
 $('#shbg').onclick = close;
 addEventListener('online', () => sync());

@@ -1,6 +1,7 @@
 /**
  * Money: Gmail bank-alert reader. Runs in Google Apps Script under your own Google account.
- * Every hour it reads new HDFC / Axis debit and credit alerts and adds them to the Money app.
+ * Every hour it reads new HDFC / Axis debit and credit alerts (with the time they arrived) and adds them to the Money app.
+ * Running setup again is safe: transactions already in Money are never re-sent, only missing times are filled in.
  * READ-ONLY on Gmail: it never sends, labels or deletes anything.
  *
  * Setup (5 min): script.google.com → New project → paste this whole file →
@@ -28,22 +29,32 @@ function run() {
   const props = PropertiesService.getScriptProperties();
   const t0 = Date.now(), outOfTime = () => Date.now() - t0 > 4.5 * 60e3;
   const seen = JSON.parse(props.getProperty('seen') || '{}');
+  let unread = JSON.parse(props.getProperty('unread') || '[]');   // bank emails that couldn't be read: shown in the app
+  const known = knownTxns();   // what Money already has: those are never sent again, so your edits are never undone
   const docs = [];
-  let skipped = 0;
+  let added = 0, timed = 0;
   const take = (m, remember) => {
-    const id = m.getId();
-    if (seen[id]) return;
-    if (remember) seen[id] = Date.now();
+    const mid = m.getId(), id = 'gm:' + mid;
+    const time = Utilities.formatDate(m.getDate(), 'Asia/Kolkata', 'HH:mm');
+    if (id in known) {   // already in Money: only fill in the time if it's missing
+      if (!known[id]) { docs.push({ id, kind: 'txn', data: { time } }); known[id] = time; timed++; }
+      return;
+    }
+    if (seen[mid]) return;
+    if (remember) seen[mid] = Date.now();
     const t = parseAlert(m.getPlainBody() || m.getBody().replace(/<[^>]+>/g, ' '), m.getSubject(), m.getDate());
-    if (!t) { skipped++; return; }
-    t.who = PERSON; t.wname = PNAME; t.src = 'email'; t.check = !!t.check;
-    docs.push({ id: 'gm:' + id, kind: 'txn', data: t });
+    if (!t) {
+      if (!unread.some(x => x.id === mid)) unread.push({ id: mid, d: Utilities.formatDate(m.getDate(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm'), s: String(m.getSubject()).slice(0, 90) });
+      return;
+    }
+    t.time = time; t.who = PERSON; t.wname = PNAME; t.src = 'email'; t.check = !!t.check;
+    docs.push({ id, kind: 'txn', data: t }); known[id] = time; added++;
   };
 
   // 1. New alerts from the last 3 days (every hour).
   GmailApp.search(QUERY + ' newer_than:3d', 0, 100).forEach(th => th.getMessages().forEach(m => take(m, true)));
 
-  // 2. One-time backfill of older alerts, continued on the next run if it doesn't finish in time.
+  // 2. One-time backfill of older alerts (also fills in times), continued on the next run if it doesn't finish in time.
   let bf = props.getProperty('backfill');
   if (bf !== 'done') {
     let start = +(bf || 0);
@@ -56,6 +67,11 @@ function run() {
     props.setProperty('backfill', String(start === 'done' ? 'done' : Math.max(0, start - 5)));
   }
 
+  // 3. A heartbeat for the app: when this last ran, and the bank emails from the last 30 days it couldn't read.
+  const month = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), 'Asia/Kolkata', 'yyyy-MM-dd');
+  unread = unread.filter(x => x.d >= month).slice(-25);
+  docs.push({ id: 'health:' + PERSON, kind: 'setting', data: { who: PERSON, at: new Date().toISOString(), skipped: unread.map(x => ({ d: x.d, s: x.s })), backfill: props.getProperty('backfill') } });
+
   for (let i = 0; i < docs.length; i += 100) {
     UrlFetchApp.fetch(SUPA_URL + '/rest/v1/rpc/money_sync', {
       method: 'post', contentType: 'application/json', headers: { apikey: SUPA_KEY },
@@ -64,7 +80,21 @@ function run() {
   const cutoff = Date.now() - 5 * 864e5;   // only recent ids are needed (the hourly search looks back 3 days)
   Object.keys(seen).forEach(k => { if (seen[k] < cutoff) delete seen[k]; });
   props.setProperty('seen', JSON.stringify(seen));
-  console.log(docs.length + ' transactions sent, ' + skipped + ' other bank emails ignored, backfill: ' + props.getProperty('backfill'));
+  props.setProperty('unread', JSON.stringify(unread));
+  console.log(added + ' new transactions, ' + timed + ' times filled in, ' + unread.length + ' unreadable bank emails (30 days), backfill: ' + props.getProperty('backfill'));
+}
+
+/** Every email transaction Money already has (deleted ones too), as id → time ('' if none yet). */
+function knownTxns() {
+  const known = {};
+  for (let off = 0; ; off += 1000) {
+    const r = UrlFetchApp.fetch(SUPA_URL + '/rest/v1/rpc/money_sync?order=updated_at,id&limit=1000&offset=' + off, {
+      method: 'post', contentType: 'application/json', headers: { apikey: SUPA_KEY },
+      payload: JSON.stringify({ p_space: CODE, p_since: null, p_upserts: [] }) });
+    const page = JSON.parse(r.getContentText());
+    page.forEach(x => { if (x.id.indexOf('gm:') === 0) known[x.id] = (x.data && x.data.time) || ''; });
+    if (page.length < 1000) return known;
+  }
 }
 
 /** Turns one bank email into {date, amt, payee, acct, via, type}, or null if it isn't a completed debit or credit. */
