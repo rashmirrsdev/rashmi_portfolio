@@ -61,6 +61,8 @@ nav button.on{color:var(--acc)}
 .sheet-bg{position:fixed;inset:0;background:#0006;z-index:10;display:none}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));max-height:94vh;overflow:auto;transform:translateY(105%);transition:transform .2s;max-width:560px;margin:0 auto}
 .open .sheet-bg{display:block}.open .sheet{transform:none}
+.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.locked{position:fixed;left:0;right:0;overflow:hidden}
 .sheet h2{margin:0 0 10px;font-size:18px}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 input[type=text],input[type=date],input[type=time],input[type=number],input[type=search],textarea,select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px}
@@ -172,7 +174,7 @@ const userRules = () => once('rules', () => docs('rule').map(r => r.data).filter
 // Your own categories (Settings or "＋ New" while editing) go just before "Other".
 const myCats = inc => once('cats' + inc, () => docs('cat').map(d => d.data).filter(c => c.name && !!c.inc === inc)
   .map(c => [c.name, c.emoji || '•', PAL[[...c.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PAL.length], +(c.kind ?? 1), c.group || '']));
-const catsFor = inc => { const b = inc ? BASE_INC : BASE_CATS, k = b.findIndex(c => /^Other/.test(c[0])); return [...b.slice(0, k), ...myCats(inc), ...b.slice(k)] };
+const catsFor = inc => once('for' + inc, () => { const b = inc ? BASE_INC : BASE_CATS, k = b.findIndex(c => /^Other/.test(c[0])); return [...b.slice(0, k), ...myCats(inc), ...b.slice(k)] });
 function catOf(t) {
   if (t.cat) return t.cat;
   const inc = isIn(t), ok = c => catsFor(inc).some(x => x[0] === c), p = norm(t.payee);
@@ -181,7 +183,7 @@ function catOf(t) {
   if (inc && DEF_RULES.some(([re, c]) => !/Investments|Card bill/.test(c) && re.test(t.payee || ''))) return 'Refund';   // money back from a shop
   return inc ? 'Other income' : 'Other';
 }
-const catInfo = name => catsFor(false).find(c => c[0] === name) || catsFor(true).find(c => c[0] === name) || [name, '•', '#868e96', 1];
+const catInfo = name => once('info', () => { const m = new Map(); [...catsFor(true), ...catsFor(false)].forEach(c => m.set(c[0], c)); return m }).get(name) || [name, '•', '#868e96', 1];
 const counts = t => !isIn(t) && catInfo(catOf(t))[3] === 1;      // counts as spending
 const earns = t => isIn(t) && catInfo(catOf(t))[3] === 1;        // counts as income
 const saves = t => !isIn(t) && catInfo(catOf(t))[3] === 2;       // saved / invested (RD, FD, funds)
@@ -435,7 +437,7 @@ function edit(id) {
   $('#eC').onclick = e => { if (e.target.closest('[data-new]')) return newCat(); const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; $('#eC').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); $('#eRw').style.display = 'flex' };
   $('#eP').oninput = e => $('#eRp').textContent = e.target.value;
   $('#eQ').onclick = close;
-  if ($('#eX')) $('#eX').onclick = () => { if (confirm('Delete this transaction?')) { put(id, 'txn', t, true); close(); render() } };
+  if ($('#eX')) $('#eX').onclick = () => { if (confirm('Delete this transaction?')) { put(id, 'txn', t, true); close(); const y = scrollY; render(); scrollTo(0, y) } };
   $('#eS').onclick = () => {
     const amt = parseFloat($('#eA').value); if (!(amt > 0)) return toast('Enter an amount');
     const payee = $('#eP').value.trim(), data = { amt, payee, date: $('#eD').value || today(), via: $('#eV').value, note: $('#eN').value.trim(), type: inc ? 'credit' : 'debit' };
@@ -447,11 +449,18 @@ function edit(id) {
     if (!d) Object.assign(data, { who: S.me.id, wname: S.me.name, src: 'manual', ts: Date.now(), cat: cat || catOf({ payee, type: data.type }) });
     put(id || 'm:' + uid(), 'txn', data);
     if (d && cat && $('#eR').checked && payee) put('rule:' + slug(payee), 'rule', { match: payee, cat });
-    close(); render(); toast('Saved');
+    close(); const y = scrollY; render(); scrollTo(0, y); toast('Saved');
   };
-  $('#sh').classList.add('open'); if (!d) setTimeout(() => $('#eA').focus(), 250);
+  lock(true); $('#sh').classList.add('open'); $('#sheet').scrollTop = 0; if (!d) setTimeout(() => $('#eA').focus(), 250);
 }
-function close() { $('#sh').classList.remove('open') }
+// While the sheet is open the page behind it stays put, and you come back to the same spot.
+let lockY = 0;
+function lock(on) {
+  const b = document.body;
+  if (on && !b.classList.contains('locked')) { lockY = scrollY; b.style.top = -lockY + 'px'; b.classList.add('locked') }
+  else if (!on && b.classList.contains('locked')) { b.classList.remove('locked'); b.style.top = ''; scrollTo(0, lockY) }
+}
+function close() { $('#sh').classList.remove('open'); document.activeElement?.blur?.(); lock(false) }
 
 // ---- sync (same pattern as Hourly)
 let syncing = null;
@@ -470,10 +479,15 @@ async function doSync() {
       if (page.length < 1000) break;
     }
     ups.forEach(u => { if (S.pending[u.id] === u) delete S.pending[u.id] });
-    let max = S.since || '';
-    rows.forEach(x => { if (!S.pending[x.id]) S.docs[x.id] = { id: x.id, kind: x.kind, data: x.data, del: x.deleted }; if (x.updated_at > max) max = x.updated_at });
-    S.since = max; S.lastSync = Date.now(); bust(); save();
-    if (rows.length && !$('#sh').classList.contains('open')) render();
+    // The server always resends the last 5 minutes, so only redraw when something really changed
+    // (redrawing while you scroll makes the page jump on iPhone).
+    let max = S.since || '', changed = false;
+    rows.forEach(x => {
+      if (!S.pending[x.id]) { const cur = S.docs[x.id], nd = { id: x.id, kind: x.kind, data: x.data, del: x.deleted };
+        if (!cur || cur.del !== nd.del || cur.kind !== nd.kind || JSON.stringify(cur.data) !== JSON.stringify(nd.data)) { S.docs[x.id] = nd; changed = true } }
+      if (x.updated_at > max) max = x.updated_at });
+    S.since = max; S.lastSync = Date.now(); if (changed) bust(); save();
+    if (changed && !$('#sh').classList.contains('open')) { const y = scrollY; render(); scrollTo(0, y) }
   } catch (e) { console.warn('sync failed', e) }
 }
 function copy(text, msg) { navigator.clipboard.writeText(text).then(() => toast(msg), () => prompt('Copy this:', text)) }
