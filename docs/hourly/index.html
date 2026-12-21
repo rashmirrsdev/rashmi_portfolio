@@ -97,6 +97,7 @@ h3{font-size:15px;margin:0 0 8px}
     <button class="ib" id="prev" aria-label="Previous day">‹</button>
     <h1 id="title">Today<small id="sub"></small></h1>
     <button class="ib" id="next" aria-label="Next day">›</button>
+    <button class="ib hide" id="nudge" aria-label="Send a nudge">💌</button>
   </div>
   <div class="seg hide" id="seg"></div>
 </header>
@@ -111,7 +112,7 @@ h3{font-size:15px;margin:0 0 8px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = '2.5';
+const VERSION = '2.6';
 // Shared space (Supabase). Empty = this phone only.
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
@@ -252,9 +253,16 @@ const PEOPLE_COLORS = ['#d6336c','#0ca678','#f08c00','#7048e8','#1098ad','#e8590
 const groups = () => S.groups || (S.groups = []);
 const activeG = () => groups().find(g => g.code === S.active) || groups()[0];
 function members(code = activeG()?.code){
-  const m = {};
+  const m = {}, card = {};
   for (const e of Object.values(E)) if (e.g === code && e.person !== 'group' && e.person !== S.me && !(e.day === META && e.del)) {
     const cur = m[e.person]; if (!cur || e.u > cur.u) m[e.person] = { id: e.person, name: e.pname || 'Someone', u: e.u };
+    if (e.day === META && e.text === 'member' && (!card[e.person] || e.u > card[e.person].u)) card[e.person] = e;
+  }
+  // Each member row also carries that person's ntfy topic and the nudges they saved (see memberTags).
+  for (const x of Object.values(m)) {
+    const t = card[x.id]?.tags || [];
+    x.topic = t.find(v => v.startsWith('topic:'))?.slice(6);
+    x.nudges = t.filter(v => v.startsWith('nudge:')).map(v => v.slice(6));
   }
   const others = Object.values(m).sort((a, b) => a.id.localeCompare(b.id));
   others.forEach((x, i) => x.color = PEOPLE_COLORS[i % PEOPLE_COLORS.length]);
@@ -268,7 +276,9 @@ function setGroupName(code, n){
   const r = groupRow(code), id = r?.id || uuid();
   E[id] = { id, g: code, person: 'group', pname: '', day: META, s: null, e: null, text: n, tags: [], del: false, u: Date.now(), dirty: 1 }; saveE();
 }
-function touchMember(){ E[S.me] = { id: S.me, person: S.me, pname: S.name, day: META, s: null, e: null, text: 'member', tags: [], del: false, u: Date.now() }; saveE() }
+// My member row tells the group my ntfy topic (so they can nudge me) and the nudges I added to the shared list.
+const memberTags = () => ['topic:' + S.topic, ...(S.nudges || []).map(n => 'nudge:' + n)];
+function touchMember(){ E[S.me] = { id: S.me, person: S.me, pname: S.name, day: META, s: null, e: null, text: 'member', tags: memberTags(), del: false, u: Date.now() }; saveE() }
 // from v2.2 (one group per phone)
 if (S.couple) {
   S.groups = [{ code: S.couple, since: S.lastSync, pushed: 0, raw: true }]; S.active = S.couple;
@@ -307,6 +317,7 @@ function renderHeader(){
     if ($('#gsel')) $('#gsel').onchange = e => { S.active = e.target.value; saveS(); who = 'all'; render() };
   } else seg.classList.add('hide');
   $('#fab').classList.toggle('hide', view !== 'log' || (who !== 'me' && who !== 'all'));
+  $('#nudge').classList.toggle('hide', view === 'set' || !G.length || members().length < 2);
 }
 $('#prev').onclick = () => { day = addDays(day, -1); render() };
 $('#next').onclick = () => { if (day < todayKey()) { day = addDays(day, 1); render() } };
@@ -314,6 +325,48 @@ $$('nav button').forEach(b => b.onclick = () => {
   view = b.dataset.v; $$('nav button').forEach(x => x.classList.toggle('on', x === b)); render(); scrollTo(0, 0);
 });
 $('#fab').onclick = () => openComposer();
+$('#nudge').onclick = () => openNudge();
+
+/* ---------- nudges: a gentle reminder sent to someone in the group ----------
+   It goes straight to their phone through their ntfy topic (the same app as check-ins).
+   Everyone sees the presets plus whatever anyone in the group has saved. */
+const NUDGES = ['🧍 Posture check', '💧 Drink some water', '🌬️ Three deep breaths', '👀 Rest your eyes: look away from the screen for 20 seconds', '🚶 Stand up and stretch', '📵 Put the phone down for a bit', '🧘 Pause: how are you feeling right now?', '💛 Thinking of you'];
+let nudgeTo = null;
+function openNudge(){
+  const others = members().slice(1);
+  if (!others.some(x => x.id === nudgeTo) && nudgeTo !== 'all') nudgeTo = others.length === 1 ? others[0].id : 'all';
+  const shared = [...new Set(others.flatMap(x => x.nudges || []))].filter(n => !NUDGES.includes(n) && !(S.nudges || []).includes(n));
+  const list = [...NUDGES.map(n => [n, '']), ...(S.nudges || []).map(n => [n, 'mine']), ...shared.map(n => [n, 'theirs'])];
+  $('#sheet').innerHTML = `<h2>💌 Send a gentle nudge</h2>
+    <label class="f" style="margin-top:0">To</label>
+    <div class="pick">${(others.length > 1 ? [['all', 'Everyone']] : []).concat(others.map(x => [x.id, x.name + (x.topic ? '' : ' (not set up yet)')])).map(([v, l]) => `<button data-to="${esc(v)}" style="--c:var(--acc)" class="${nudgeTo === v ? 'sel' : ''}">${esc(l)}</button>`).join('')}</div>
+    <label class="f">Tap one to send it now</label>
+    <div>${list.map(([n, k]) => `<div class="tagrow"><button class="btn ghost" data-send="${esc(n)}" style="flex:1;text-align:left;color:var(--ink);font-weight:500;font-size:15px">${esc(n)}</button>${k === 'mine' ? `<button data-ndel="${esc(n)}" aria-label="Remove from list">✕</button>` : ''}</div>`).join('')}</div>
+    <label class="f">Or write your own</label>
+    <input type="text" id="nt2" placeholder="e.g. Shoulders down, jaw relaxed">
+    <div class="row"><button class="btn ghost small" id="nsave">Save to our list</button><button class="btn small" id="nsend">Send</button></div>
+    <p class="mute">They get it as a notification in the ntfy app, the same one that brings Hourly check-ins.</p>
+    <div class="row"><button class="btn ghost" id="nclose">Done</button></div>`;
+  $('#sh').classList.add('open');
+  $$('[data-to]').forEach(b => b.onclick = () => { nudgeTo = b.dataset.to; openNudge() });
+  $$('[data-send]').forEach(b => b.onclick = () => sendNudge(b.dataset.send));
+  $$('[data-ndel]').forEach(b => b.onclick = () => { S.nudges = S.nudges.filter(n => n !== b.dataset.ndel); saveS(); touchMember(); trySync(); openNudge() });
+  const typed = () => $('#nt2').value.trim();
+  $('#nsend').onclick = () => typed() ? sendNudge(typed()) : toast('Type a nudge first');
+  $('#nsave').onclick = () => {
+    const n = typed(); if (!n) return toast('Type a nudge first');
+    S.nudges = [...new Set([...(S.nudges || []), n])]; saveS(); touchMember(); trySync(); toast('Saved for both of you'); openNudge();
+  };
+  $('#nclose').onclick = closeSheet;
+}
+async function sendNudge(text){
+  const to = members().slice(1).filter(x => nudgeTo === 'all' || x.id === nudgeTo), ready = to.filter(x => x.topic);
+  if (!ready.length) return toast(`${to.length === 1 ? to[0].name : 'They'} need to open the latest Hourly once first`);
+  try {
+    for (const x of ready) await ntfy({ topic: x.topic, title: `💌 ${S.name || 'Someone'}`, message: text, tags: [] });
+    toast(`Sent to ${ready.map(x => x.name).join(', ')} ✓`);
+  } catch { toast('Could not send — are you online?') }
+}
 
 function render(){
   renderHeader();
@@ -667,7 +720,7 @@ const trySync = () => sync().catch(() => {});
 
 /* ---------- check-ins (ntfy scheduled messages) ---------- */
 async function ntfy(msg){
-  const r = await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: S.topic, tags: ['hourglass_flowing_sand'], ...msg }) });
+  const r = await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: S.topic, tags: ['hourglass_flowing_sand'], ...msg })   /* msg.topic sends to someone else (a nudge) */ });
   if (!r.ok) throw new Error('ntfy ' + r.status);
 }
 const appURL = () => location.href.split('#')[0].split('?')[0];
@@ -777,7 +830,7 @@ let lastToday = todayKey();
 function refresh(){ const t = todayKey(); if (t !== lastToday) { if (day === lastToday) day = t; lastToday = t } if (!edit) render(); topUpReminders().catch(() => {}); trySync() }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() });
 setInterval(() => { if (!document.hidden) { trySync(); if (!edit && view === 'log') render() } }, 60000);
-if (groups().length && !E[S.me]) touchMember();
+if (groups().length && (!E[S.me] || !E[S.me].tags.includes('topic:' + S.topic))) touchMember();   // v2.6: share my topic
 render();
 topUpReminders().catch(() => {});
 trySync();
