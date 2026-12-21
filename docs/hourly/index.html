@@ -112,7 +112,7 @@ h3{font-size:15px;margin:0 0 8px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = '2.6';
+const VERSION = '2.7';
 // Shared space (Supabase). Empty = this phone only.
 const SUPA_URL = 'https://niltxgliqvwfsdczpxzo.supabase.co';
 const SUPA_KEY = 'sb_publishable_A9eaF9Rdphn8e6ly4ty6UA_VEgtEeoU';
@@ -363,8 +363,8 @@ async function sendNudge(text){
   const to = members().slice(1).filter(x => nudgeTo === 'all' || x.id === nudgeTo), ready = to.filter(x => x.topic);
   if (!ready.length) return toast(`${to.length === 1 ? to[0].name : 'They'} need to open the latest Hourly once first`);
   try {
-    for (const x of ready) await ntfy({ topic: x.topic, title: `💌 ${S.name || 'Someone'}`, message: text, tags: [] });
-    toast(`Sent to ${ready.map(x => x.name).join(', ')} ✓`);
+    const n = await ntfySend(ready.map(x => ({ topic: x.topic, title: `💌 ${S.name || 'Someone'}`, message: text, tags: [] })), activeG().code);
+    toast(n ? `Sent to ${ready.map(x => x.name).join(', ')} ✓` : 'Not sent — ask them to open Hourly once, then try again');
   } catch { toast('Could not send — are you online?') }
 }
 
@@ -675,10 +675,13 @@ function viewSettings(){
 /* ---------- sync (Supabase) ---------- */
 let syncing = null;
 function sync(){ return syncing ||= doSync().finally(() => syncing = null) }
-async function rpc(code, since, ups){
+function supaHeaders(){
   const headers = { 'Content-Type': 'application/json', apikey: SUPA_KEY };
   if (!SUPA_KEY.startsWith('sb_')) headers.Authorization = 'Bearer ' + SUPA_KEY;
-  const r = await fetch(SUPA_URL + '/rest/v1/rpc/hourly_sync', { method: 'POST', headers, body: JSON.stringify({ p_couple: code, p_since: since || null, p_upserts: ups }) });
+  return headers;
+}
+async function rpc(code, since, ups){
+  const r = await fetch(SUPA_URL + '/rest/v1/rpc/hourly_sync', { method: 'POST', headers: supaHeaders(), body: JSON.stringify({ p_couple: code, p_since: since || null, p_upserts: ups }) });
   if (!r.ok) throw new Error('sync ' + r.status);
   return r.json();
 }
@@ -718,30 +721,40 @@ async function doSync(){
 }
 const trySync = () => sync().catch(() => {});
 
-/* ---------- check-ins (ntfy scheduled messages) ---------- */
-async function ntfy(msg){
-  const r = await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: S.topic, tags: ['hourglass_flowing_sand'], ...msg })   /* msg.topic sends to someone else (a nudge) */ });
+/* ---------- check-ins (ntfy scheduled messages) ----------
+   ntfy.sh blocks messages posted straight from web pages (since Dec 2026), so every ping goes
+   phone → Supabase (hourly_ntfy, in ntfy-relay.sql) → ntfy. Supabase only sends to topics that
+   belong to someone in the group, so you need to be in a group (a group of one is fine). */
+async function ntfySend(msgs, code = groups()[0]?.code){
+  if (!SUPA_URL || !code) throw new Error('no group');
+  const r = await fetch(SUPA_URL + '/rest/v1/rpc/hourly_ntfy', { method: 'POST', headers: supaHeaders(),
+    body: JSON.stringify({ p_couple: code, p_msgs: msgs.map(m => ({ topic: S.topic, tags: ['hourglass_flowing_sand'], ...m })) }) });   // m.topic = someone else (a nudge)
   if (!r.ok) throw new Error('ntfy ' + r.status);
+  return r.json();   // how many were sent
 }
+// A ping to myself: my member row (which carries my topic) must reach Supabase first.
+async function ntfy(msg){ await sync(); if (!await ntfySend([msg])) throw new Error('not sent') }
 const appURL = () => location.href.split('#')[0].split('?')[0];
 const sleepMin = () => { const m = hm(S.sleep); return m <= hm(S.wake) ? m + 1440 : m };
 let topping = null;
 function topUpReminders(){ return topping ||= doTopUp().finally(() => topping = null) }
 async function doTopUp(){
   if (!S.remind || !navigator.onLine) return;
+  await sync();   // so Supabase knows my topic
   const nowS = Date.now() / 1000;
   for (let i = 0; i < 3; i++) {
     const k = addDays(todayKey(), i);
     if (S.scheduled.includes(k)) continue;
-    const b = dateOf(k);
+    const b = dateOf(k), msgs = [];
     for (let m = hm(S.wake) + 60; m <= sleepMin(); m += 60) {
       const at = Math.floor(new Date(b.getFullYear(), b.getMonth(), b.getDate(), 0, m).getTime() / 1000);
       if (at < nowS + 30 || at > nowS + 70*3600) continue;
       const last = m + 60 > sleepMin();
       const msg = { title: last ? 'Wrapping up the day 🌙' : 'Quick check-in ⏳', message: last ? 'Note what you did lately, then peek at your day summary.' : 'What have you been up to this past hour?', delay: String(at) };
       if (S.tapOpens) msg.click = appURL();
-      await ntfy(msg); await new Promise(r => setTimeout(r, 150));
+      msgs.push(msg);
     }
+    if (msgs.length && !await ntfySend(msgs)) throw new Error('not sent');
     S.scheduled.push(k);
   }
   S.scheduled = S.scheduled.filter(k => k >= addDays(todayKey(), -1)); saveS();
@@ -800,7 +813,7 @@ function bind(){
     saveS(); saveE(); render(); toast('Left the group');
   });
   $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(S.topic); toast('Topic copied') } catch { $('#sTopic').select() } };
-  $('#test').onclick = async () => { try { await ntfy({ title: 'Hourly test ✓', message: 'Check-ins reach this phone. You are set!' }); toast('Sent — check the ntfy app') } catch { toast('Could not reach ntfy — are you online?') } };
+  $('#test').onclick = async () => { try { await ntfy({ title: 'Hourly test ✓', message: 'Check-ins reach this phone. You are set!' }); toast('Sent — check the ntfy app') } catch (e) { toast(e.message === 'no group' ? 'Check-ins need a group: create one below (a group of one is fine)' : 'Could not send — are you online?') } };
   $('#rem').onclick = async () => {
     if (S.remind) { if (confirm('Stop topping up check-ins? (Pings already scheduled for the next day or two will still arrive.)')) { S.remind = false; S.scheduled = []; saveS(); render() } return }
     S.remind = true; saveS(); toast('Scheduling…');
